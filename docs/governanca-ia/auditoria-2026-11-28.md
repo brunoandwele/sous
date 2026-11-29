@@ -61,6 +61,8 @@ Detalhes e mensagens em `perfil-arquitetura.md`, seção 4.
     sandbox, não consegue abrir o socket local do daemon. Ver pendências.
   - `git status`: avisa que não lê `device/backup/removed_paths.txt` (arquivo versionado dentro da pasta de
     leitura negada). Ver pendências.
+- Prova no GitHub (PR #4, descartável, fechado sem merge): `object DemoContainer` e `println` numa feature →
+  `:konsistTest:test` falhou em K5 e K7 e o check obrigatório `build` ficou vermelho (run 46219712801).
 - Não verificado aqui: o hook `Stop` numa sessão real (roda no fim desta resposta; o resultado vai no PR 3/3).
 
 ## O que ficou de fora de propósito
