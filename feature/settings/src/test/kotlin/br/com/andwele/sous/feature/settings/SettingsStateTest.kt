@@ -87,4 +87,15 @@ class SettingsStateTest {
         assertFalse(isPlausibleGeminiKey(sFakeKey + "x"))
         assertFalse(isPlausibleGeminiKey(""))
     }
+
+    /** AI Studio has created only auth keys ("AQ." prefix, length undocumented) since May 2026. */
+    @Test
+    fun authKeysFromAiStudioArePlausible() {
+        val sAuthKey = "AQ." + "Ab8cd0123456789-_efghijklmnopqrstuvwxyzABCDEFGHIJKLM"
+        assertTrue(isPlausibleGeminiKey(sAuthKey))
+        assertFalse(isPlausibleGeminiKey("AQ."))
+        assertFalse(isPlausibleGeminiKey("AQ.short"))
+        assertFalse(isPlausibleGeminiKey(sAuthKey + " sentence"))
+        assertFalse(isPlausibleGeminiKey("AQ" + sAuthKey.drop(3)))
+    }
 }
