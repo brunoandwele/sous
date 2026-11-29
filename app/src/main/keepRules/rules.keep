@@ -1,12 +1,32 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
-#
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
+# Applies to every optimized build type (release, benchmark). Debug is not optimized.
+# Already AGP 9 defaults, not repeated here: full mode, -allowaccessmodification, -repackageclasses.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Stack traces stay readable through the mapping file kept per release.
+-keepattributes SourceFile,LineNumberTable
+
+# Kotlin parameter null checks become dead code: callers inside the app are already checked by the compiler.
+-processkotlinnullchecks remove
+
+# Zero Logcat from optimized builds: the app's Logger calls and their message lambdas disappear...
+-assumevalues class br.com.andwele.sous.core.domain.telemetry.TelemetryFlags {
+    public static boolean logsEnabled() return false;
+}
+
+# ...and so do direct android.util.Log calls in libraries. Listed method by method: a wildcard would also
+# match Object.wait/notify inherited members.
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int) return false;
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+    public static int w(...);
+    public static int e(...);
+    public static int wtf(...);
+    public static int println(...);
+}
+
+# Only the no-argument overload, which goes to System.err (Logcat on Android). Overloads that take a
+# stream or writer write where the caller asked, so they stay.
+-assumenosideeffects class java.lang.Throwable {
+    public void printStackTrace();
+}

@@ -8,9 +8,13 @@ private const val MAX_SECTION_NAME_LENGTH = 127
 
 /**
  * Sections go to atrace/Perfetto. On Android 6 a non-debuggable build only records them after
- * `Trace.forceEnableAppTracing()`, left to the benchmark build type.
+ * `Trace.forceEnableAppTracing()`: the benchmark build type passes [blForceAppTracing] = true.
  */
-class AndroidxTracer : Tracer {
+class AndroidxTracer(blForceAppTracing: Boolean) : Tracer {
+
+    init {
+        if (blForceAppTracing) Trace.forceEnableAppTracing()
+    }
 
     override fun beginSection(sName: String) {
         Trace.beginSection(sName.take(MAX_SECTION_NAME_LENGTH))
