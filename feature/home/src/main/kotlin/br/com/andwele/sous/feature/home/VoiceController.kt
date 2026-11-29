@@ -342,6 +342,9 @@ private const val SYSTEM_PROMPT =
         "Keep the shopping list: add_to_shopping_list when the cook says something is missing, and after a " +
         "recipe offer to add its ingredients; read_shopping_list when asked what to buy; " +
         "remove_from_shopping_list when something was bought.\n" +
+        "For a reminder within the next 24 hours, such as \"me lembra às 18h de tirar o frango do freezer\", work " +
+        "out the minutes from the local time below and call start_timer with the reminder as the label; it rings " +
+        "like any timer. Say the clock time back to confirm.\n" +
         "Help with quantities, substitutions, techniques, food safety and doneness. You can search the web, with " +
         "web_search when you have it: do it whenever the answer depends on today or on facts you may not know, such " +
         "as prices, opening hours, news or a specific recipe. First say in a few words that you will look it up, " +
