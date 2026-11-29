@@ -24,5 +24,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "Sous"
 include(":app")
+include(":core:domain")
+include(":core:telemetry")
 // Architecture rules (docs/governanca-ia/perfil-arquitetura.md); run by `./gradlew check`.
 include(":konsistTest")
