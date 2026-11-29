@@ -119,6 +119,7 @@ dependencies {
     implementation(project(":gateway:speaker"))
     implementation(project(":gateway:weather"))
     implementation(project(":gateway:search"))
+    implementation(project(":gateway:radio"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
