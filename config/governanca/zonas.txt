@@ -1,0 +1,30 @@
+# Zonas de mudança. Formato:  zona  glob  [acao]
+#   vermelha: o agente não edita (negar). Pessoas editam normalmente, por PR.
+#   amarela:  o agente edita, mas anuncia o plano em 3 linhas antes e o CI destaca no PR.
+# O que não está aqui é verde: livre. Glob sem "/" casa o nome em qualquer pasta.
+# Depois de mudar este arquivo: python3 scripts/governanca/gerar_settings.py (e --verificar).
+
+# Verificação e configuração do agente.
+vermelha .github/workflows/** negar
+vermelha .claude/settings.json negar
+vermelha .claude/agents/** negar
+vermelha config/governanca/** negar
+vermelha scripts/governanca/** negar
+vermelha konsistTest/** negar
+vermelha **/*-baseline.xml negar
+
+# Dados do tablet: dumps de partição (IMEI, calibração), identificadores e arquivos pessoais.
+vermelha device/backup/** negar
+
+# Amarela: muda o raio de impacto.
+amarela **/build.gradle.kts
+amarela settings.gradle.kts
+amarela gradle/libs.versions.toml
+amarela gradle/wrapper/**
+amarela gradle.properties
+amarela **/AndroidManifest.xml
+amarela **/*.keep
+amarela core/domain/**
+# Roda como root no tablet a cada boot, ou grava partições.
+amarela device/scripts/**
+amarela device/magisk-module/**
