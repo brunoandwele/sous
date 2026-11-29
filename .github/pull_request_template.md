@@ -1,5 +1,6 @@
 <!--
-Descrição do PR. O autor escreve as seções 1 a 3 sem IA: é isso que mostra que entendeu a mudança.
+Descrição do PR. O agente preenche tudo, inclusive as seções 1 a 3. O dono lê a descrição e o diff,
+marca a caixa e assina em "Aprovação do dono": é isso que mostra que entendeu e aprovou a mudança.
 Título: uma linha, no imperativo, dizendo o que o MR faz ("Valida o tamanho do lote antes de enviar").
 Série de MRs? Título com [N/M] no começo e preencha "Série".
 -->
@@ -35,6 +36,11 @@ Série de MRs? Título com [N/M] no começo e preencha "Série".
 - [ ] Li o resumo do job `governanca`; cada ponto de atenção está explicado acima
 - [ ] Compila e passa os testes sozinho; dá para reverter sem levar outro MR junto
 - Feito com IA: sim / em parte / não. Ferramenta e modelo:
+
+## Aprovação do dono
+<!-- Só o dono marca e assina. O agente deixa a caixa vazia e o campo em branco. -->
+- [ ] Li esta descrição e o diff inteiro, verifiquei a mudança e aprovo este PR
+- Assinado: <!-- usuário do GitHub e data, ex.: fulano, 2026-11-29 -->
 
 ## Revisor
 - [ ] Entendi a mudança só com esta descrição e o diff. Se não: devolvo para explicação ou divisão
