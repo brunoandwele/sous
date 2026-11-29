@@ -55,6 +55,8 @@ class VoiceController(
     private val cTools: VoiceTools = NoVoiceTools,
     private val tSetup: LiveSetup = LiveSetup(sSystemPrompt = SYSTEM_PROMPT, lsTools = cTools.lsSpecs, blWebSearch = !cTools.blSearchesTheWeb),
     private val fnDeviceContext: () -> String = ::deviceContext,
+    // Read at each opening, so a fact kept in one conversation reaches the next.
+    private val fnRemembered: suspend () -> String = { "" },
     private val lListenTimeoutMs: Long = LISTEN_TIMEOUT_MS,
     private val fnNowMs: () -> Long = System::currentTimeMillis,
 ) {
@@ -130,7 +132,7 @@ class VoiceController(
                 val blSearch = tSetup.blWebSearch &&
                     lSearchRefusedAtMs.let { it == null || fnNowMs() - it >= SEARCH_RETRY_MS }
                 val tOpening = tSetup.copy(
-                    sSystemPrompt = tSetup.sSystemPrompt + "\n" + fnDeviceContext() +
+                    sSystemPrompt = tSetup.sSystemPrompt + "\n" + fnDeviceContext() + fnRemembered() +
                         if (tSetup.blWebSearch && !blSearch) NO_SEARCH_NOTE else "",
                     sResumeHandle = sHandle,
                     blWebSearch = blSearch,
@@ -332,6 +334,11 @@ private const val SYSTEM_PROMPT =
         "a recipe by name, first try open_recipe, and only if it is not saved call show_recipe; list_recipes " +
         "says which ones are saved. Remember everything said in this conversation, such as the recipe, the step " +
         "the cook is on and how many people will eat, and use it without asking again.\n" +
+        "You also remember across conversations. When the cook tells you something lasting about the household, " +
+        "such as the city, who eats at home, an allergy, a diet or a taste, call remember_fact with one short " +
+        "sentence and say you will remember. Use what you know without asking again: the city for the weather " +
+        "and prices, allergies and tastes in every recipe. When the cook asks you to forget something, call " +
+        "forget_fact.\n" +
         "Help with quantities, substitutions, techniques, food safety and doneness. You can search the web, with " +
         "web_search when you have it: do it whenever the answer depends on today or on facts you may not know, such " +
         "as prices, opening hours, news or a specific recipe. First say in a few words that you will look it up, " +
