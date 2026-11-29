@@ -46,9 +46,6 @@ import br.com.andwele.sous.gateway.speaker.AudioTrackSpeakerGateway
 import br.com.andwele.sous.gateway.storage.FileMemoryBook
 import br.com.andwele.sous.gateway.storage.SqliteRecipeBook
 import br.com.andwele.sous.gateway.weather.OpenMeteoWeatherGateway
-import java.io.File
-import java.util.Locale
-import java.util.TimeZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -58,6 +55,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.Locale
+import java.util.TimeZone
 
 /** Hand-written DI: the only place that picks implementations. Features and gateways receive these by constructor. */
 class AppContainer(
