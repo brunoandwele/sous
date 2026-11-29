@@ -2,8 +2,16 @@
     <string name="home_greeting_morning">Bom dia</string>
     <string name="home_greeting_afternoon">Boa tarde</string>
     <string name="home_greeting_evening">Boa noite</string>
-    <string name="home_voice_hint">Diga “Sous”</string>
+    <string name="home_voice_hint">Toque para falar</string>
     <string name="home_voice_hint_detail">Timers, receitas e música</string>
+    <string name="home_voice_connecting">Conectando…</string>
+    <string name="home_voice_listening">Pode falar</string>
+    <string name="home_voice_speaking">Sous falando</string>
+    <string name="home_voice_tap_to_stop">Toque no círculo para parar</string>
+    <string name="home_voice_no_key">Salve a chave do Gemini: toque longo em “Sous.”</string>
+    <string name="home_voice_no_mic">Microfone indisponível ou sem permissão</string>
+    <string name="home_voice_key_refused">O Gemini recusou a chave salva</string>
+    <string name="home_voice_unavailable">Sem conexão com o Gemini agora</string>
     <string name="home_voice_description">Falar com o Sous</string>
     <string name="home_timers_label">Timers</string>
     <string name="home_timers_empty">Nada no fogo</string>

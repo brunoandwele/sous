@@ -43,14 +43,19 @@ data object HomeKey
 fun HomeScreen(
     cState: HomeState,
     cTimers: TimersState,
+    cVoice: VoiceController,
+    fnOnTalk: () -> Unit,
     fnOnOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tUiState by cState.flUiState.collectAsState()
     val tTimers by cTimers.flUiState.collectAsState()
+    val tVoice by cVoice.flUiState.collectAsState()
     HomeContent(
         tUiState = tUiState,
         tTimers = tTimers,
+        tVoice = tVoice,
+        fnOnTalk = fnOnTalk,
         fnOnStartTimer = { lDurationMs -> cTimers.start(lDurationMs) },
         fnOnCancelTimer = cTimers::cancel,
         fnOnDismissDone = cTimers::clearDone,
@@ -67,6 +72,8 @@ fun HomeScreen(
 internal fun HomeContent(
     tUiState: HomeUiState,
     tTimers: TimersUiState,
+    tVoice: VoiceUiState,
+    fnOnTalk: () -> Unit,
     fnOnStartTimer: (Long) -> Unit,
     fnOnCancelTimer: (TimerId) -> Unit,
     fnOnDismissDone: () -> Unit,
@@ -89,7 +96,7 @@ internal fun HomeContent(
         ) {
             Wordmark(fnOnLongPress = fnOnOpenSettings)
             ClockStage(tUiState)
-            VoiceDock(tUiState.enVoice)
+            VoiceDock(tVoice = tVoice, fnOnTalk = fnOnTalk)
         }
         Spacer(Modifier.width(SousSpacing.GAP * 2))
         Column(
@@ -150,19 +157,36 @@ private fun ClockStage(tUiState: HomeUiState) {
 }
 
 @Composable
-private fun VoiceDock(enVoice: VoiceState) {
+private fun VoiceDock(tVoice: VoiceUiState, fnOnTalk: () -> Unit) {
     val cColors = SousTheme.cColors
     val cTypography = SousTheme.cTypography
+    val iTitle = when (tVoice.enVoice) {
+        VoiceState.IDLE -> R.string.home_voice_hint
+        VoiceState.THINKING -> R.string.home_voice_connecting
+        VoiceState.LISTENING -> R.string.home_voice_listening
+        VoiceState.SPEAKING -> R.string.home_voice_speaking
+    }
+    val iDetail = when (tVoice.enNotice) {
+        null -> if (tVoice.enVoice == VoiceState.IDLE) R.string.home_voice_hint_detail else R.string.home_voice_tap_to_stop
+        VoiceNotice.NO_KEY -> R.string.home_voice_no_key
+        VoiceNotice.NO_MIC -> R.string.home_voice_no_mic
+        VoiceNotice.KEY_REFUSED -> R.string.home_voice_key_refused
+        VoiceNotice.UNAVAILABLE -> R.string.home_voice_unavailable
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        VoiceOrb(enState = enVoice, sDescription = stringResource(R.string.home_voice_description))
+        VoiceOrb(
+            enState = tVoice.enVoice,
+            sDescription = stringResource(R.string.home_voice_description),
+            fnOnClick = fnOnTalk,
+        )
         Spacer(Modifier.width(SousSpacing.GAP))
         Column {
             BasicText(
-                text = stringResource(R.string.home_voice_hint),
+                text = stringResource(iTitle),
                 style = cTypography.cTitle.copy(color = cColors.cInk),
             )
             BasicText(
-                text = stringResource(R.string.home_voice_hint_detail),
+                text = stringResource(iDetail),
                 style = cTypography.cBody.copy(color = cColors.cSecondary),
             )
         }
@@ -195,7 +219,6 @@ private fun HomeContentPreview() {
                 sTime = "14:32",
                 sDate = "domingo, 29 de novembro",
                 enGreeting = Greeting.AFTERNOON,
-                enVoice = VoiceState.LISTENING,
             ),
             tTimers = TimersUiState(
                 lsRows = listOf(
@@ -204,6 +227,8 @@ private fun HomeContentPreview() {
                 ),
                 blCanAdd = true,
             ),
+            tVoice = VoiceUiState(enVoice = VoiceState.LISTENING, enNotice = null),
+            fnOnTalk = {},
             fnOnStartTimer = {},
             fnOnCancelTimer = {},
             fnOnDismissDone = {},

@@ -1,0 +1,223 @@
+package br.com.andwele.sous.feature.home
+
+import br.com.andwele.sous.core.domain.FailureReason
+import br.com.andwele.sous.core.domain.Outcome
+import br.com.andwele.sous.core.domain.secret.SecretGateway
+import br.com.andwele.sous.core.domain.secret.SecretName
+import br.com.andwele.sous.core.domain.telemetry.LogLevel
+import br.com.andwele.sous.core.domain.telemetry.Logger
+import br.com.andwele.sous.core.domain.voice.LiveEvent
+import br.com.andwele.sous.core.domain.voice.LiveGateway
+import br.com.andwele.sous.core.domain.voice.LiveSession
+import br.com.andwele.sous.core.domain.voice.LiveSetup
+import br.com.andwele.sous.core.domain.voice.MicEvent
+import br.com.andwele.sous.core.domain.voice.MicGateway
+import br.com.andwele.sous.core.domain.voice.SpeakerGateway
+import br.com.andwele.sous.core.ui.VoiceState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class VoiceControllerTest {
+    private val cSession = FakeSession()
+    private val cSpeaker = FakeSpeaker()
+
+    private fun TestScope.controller(sKey: String? = "k") = VoiceController(
+        cScope = backgroundScope,
+        cDispatcher = StandardTestDispatcher(testScheduler),
+        cSecrets = FakeSecrets(sKey),
+        cMic = FakeMic(),
+        cLive = object : LiveGateway {
+            override fun open(sApiKey: String, tSetup: LiveSetup): Outcome<LiveSession> = Outcome.Success(cSession)
+        },
+        cSpeaker = cSpeaker,
+        cLogger = SilentLogger,
+        tSetup = LiveSetup(sSystemPrompt = "", lsTools = emptyList()),
+        lListenTimeoutMs = 15_000,
+    )
+
+    @Test
+    fun withoutAKeyItStaysIdleAndSaysSo() = runTest {
+        val cVoice = controller(sKey = null)
+
+        cVoice.onTalk()
+        runCurrent()
+
+        assertEquals(VoiceUiState(VoiceState.IDLE, VoiceNotice.NO_KEY), cVoice.flUiState.value)
+    }
+
+    @Test
+    fun listensThenSpeaksThenListensAgainWithoutHearingItself() = runTest {
+        val cVoice = controller()
+        cVoice.onTalk()
+        runCurrent()
+        assertEquals(VoiceState.THINKING, cVoice.flUiState.value.enVoice)
+
+        cSession.emit(LiveEvent.Ready)
+        advanceTimeBy(350)
+        assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
+        val iSentWhileListening = cSession.iAudioSent
+        assertTrue(iSentWhileListening >= 3)
+
+        cSession.emit(LiveEvent.Audio(ByteArray(4)))
+        cSession.emit(LiveEvent.Audio(ByteArray(4)))
+        runCurrent()
+        assertEquals(VoiceState.SPEAKING, cVoice.flUiState.value.enVoice)
+        cSession.emit(LiveEvent.TurnComplete)
+        advanceTimeBy(150)
+        assertEquals(VoiceState.SPEAKING, cVoice.flUiState.value.enVoice)
+        assertEquals(iSentWhileListening, cSession.iAudioSent)
+
+        advanceTimeBy(100)
+        assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
+        assertEquals(2, cSpeaker.iWritten)
+    }
+
+    @Test
+    fun aTapWhileSpeakingCutsOffTheRestOfThatReply() = runTest {
+        val cVoice = controller()
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Ready)
+        cSession.emit(LiveEvent.Audio(ByteArray(4)))
+        runCurrent()
+
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Audio(ByteArray(4)))
+        advanceTimeBy(500)
+
+        assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
+        assertEquals(1, cSpeaker.iFlushed)
+        assertEquals(1, cSpeaker.iWritten)
+    }
+
+    @Test
+    fun aRefusedKeyEndsWithThatNotice() = runTest {
+        val cVoice = controller()
+        cVoice.onTalk()
+        runCurrent()
+
+        cSession.emit(LiveEvent.Ended(enReason = FailureReason.UNAUTHORIZED, iCode = 401))
+        runCurrent()
+
+        assertEquals(VoiceUiState(VoiceState.IDLE, VoiceNotice.KEY_REFUSED), cVoice.flUiState.value)
+        assertEquals(0, cSpeaker.iOpen)
+    }
+
+    @Test
+    fun aQuietSessionClosesItself() = runTest {
+        val cVoice = controller()
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Ready)
+        runCurrent()
+
+        advanceTimeBy(15_001)
+
+        assertEquals(VoiceUiState(VoiceState.IDLE, null), cVoice.flUiState.value)
+        assertTrue(cSession.blClosed)
+    }
+
+    @Test
+    fun aTapWhileListeningEndsTheConversation() = runTest {
+        val cVoice = controller()
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Ready)
+        runCurrent()
+
+        cVoice.onTalk()
+        runCurrent()
+
+        assertEquals(VoiceUiState(VoiceState.IDLE, null), cVoice.flUiState.value)
+        assertTrue(cSession.blClosed)
+        assertEquals(0, cSpeaker.iOpen)
+    }
+}
+
+private class FakeSession : LiveSession {
+    private val cEvents = Channel<LiveEvent>(Channel.UNLIMITED)
+    var iAudioSent = 0
+    var blClosed = false
+
+    override val flEvents: Flow<LiveEvent> = cEvents.receiveAsFlow()
+
+    fun emit(cEvent: LiveEvent) {
+        cEvents.trySend(cEvent)
+    }
+
+    override fun sendAudio(baPcm: ByteArray): Outcome<Unit> {
+        iAudioSent++
+        return Outcome.Success(Unit)
+    }
+
+    override fun sendToolResult(sId: String, sName: String, mpResult: Map<String, Any?>): Outcome<Unit> =
+        Outcome.Success(Unit)
+
+    override fun close(): Outcome<Unit> {
+        blClosed = true
+        cEvents.trySend(LiveEvent.Ended(enReason = null))
+        return Outcome.Success(Unit)
+    }
+}
+
+/** Each write takes 100 ms, as a real buffer would. */
+private class FakeSpeaker : SpeakerGateway {
+    var iOpen = 0
+    var iWritten = 0
+    var iFlushed = 0
+
+    override fun open(): Outcome<Unit> {
+        iOpen++
+        return Outcome.Success(Unit)
+    }
+
+    override suspend fun write(baPcm: ByteArray): Outcome<Unit> {
+        delay(100)
+        iWritten++
+        return Outcome.Success(Unit)
+    }
+
+    override fun flush(): Outcome<Unit> {
+        iFlushed++
+        return Outcome.Success(Unit)
+    }
+
+    override fun close(): Outcome<Unit> {
+        iOpen--
+        return Outcome.Success(Unit)
+    }
+}
+
+private class FakeMic : MicGateway {
+    override fun capture(): Flow<MicEvent> = flow {
+        while (true) {
+            emit(MicEvent.Frame(ByteArray(2)))
+            delay(100)
+        }
+    }
+}
+
+private class FakeSecrets(private val sKey: String?) : SecretGateway {
+    override suspend fun read(enName: SecretName): Outcome<String?> = Outcome.Success(sKey)
+    override suspend fun write(enName: SecretName, sValue: String): Outcome<Unit> = Outcome.Success(Unit)
+    override suspend fun clear(enName: SecretName): Outcome<Unit> = Outcome.Success(Unit)
+}
+
+private object SilentLogger : Logger {
+    override fun isLoggable(enLevel: LogLevel): Boolean = false
+    override fun write(enLevel: LogLevel, sModule: String, sMessage: String, eCause: Throwable?) = Unit
+}

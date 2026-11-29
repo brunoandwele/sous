@@ -1,6 +1,5 @@
 package br.com.andwele.sous.feature.home
 
-import br.com.andwele.sous.core.ui.VoiceState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +18,6 @@ data class HomeUiState(
     val sTime: String,
     val sDate: String,
     val enGreeting: Greeting,
-    val enVoice: VoiceState,
 )
 
 /**
@@ -51,7 +49,6 @@ class HomeState(
             sTime = formatter("HH:mm").format(cDate),
             sDate = formatter("EEEE, d 'de' MMMM").format(cDate),
             enGreeting = greetingAt(cCalendar.get(Calendar.HOUR_OF_DAY)),
-            enVoice = VoiceState.IDLE,
         )
     }
 

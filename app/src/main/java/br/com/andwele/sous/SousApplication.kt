@@ -19,6 +19,7 @@ import br.com.andwele.sous.core.telemetry.CrashJournal
 import br.com.andwele.sous.core.telemetry.LogcatLogger
 import br.com.andwele.sous.feature.home.HomeState
 import br.com.andwele.sous.feature.home.TimersState
+import br.com.andwele.sous.feature.home.VoiceController
 import br.com.andwele.sous.feature.settings.SettingsState
 import br.com.andwele.sous.gateway.alarm.MediaPlayerAlarmGateway
 import br.com.andwele.sous.gateway.gemini.OkHttpLiveGateway
@@ -75,6 +76,20 @@ class AppContainer(
     val cSpeaker: SpeakerGateway by lazy { AudioTrackSpeakerGateway() }
 
     val cSettingsState by lazy { SettingsState(cScope = cAppScope, cSecrets = cSecrets) }
+
+    // One coroutine at a time: VoiceController keeps its state unsynchronized. Off the main thread, because each
+    // mic frame is Base64-encoded into JSON ten times a second.
+    val cVoice by lazy {
+        VoiceController(
+            cScope = cAppScope,
+            cDispatcher = Dispatchers.Default.limitedParallelism(1),
+            cSecrets = cSecrets,
+            cMic = cMic,
+            cLive = cLive,
+            cSpeaker = cSpeaker,
+            cLogger = cLogger,
+        )
+    }
 
     /**
      * Rings while a finished timer waits for "Pronto", whatever screen is showing. Runs for the whole process;

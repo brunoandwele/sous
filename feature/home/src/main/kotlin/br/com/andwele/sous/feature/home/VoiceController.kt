@@ -1,0 +1,214 @@
+package br.com.andwele.sous.feature.home
+
+import br.com.andwele.sous.core.domain.FailureReason
+import br.com.andwele.sous.core.domain.Outcome
+import br.com.andwele.sous.core.domain.secret.SecretGateway
+import br.com.andwele.sous.core.domain.secret.SecretName
+import br.com.andwele.sous.core.domain.telemetry.Logger
+import br.com.andwele.sous.core.domain.telemetry.info
+import br.com.andwele.sous.core.domain.voice.LiveEvent
+import br.com.andwele.sous.core.domain.voice.LiveGateway
+import br.com.andwele.sous.core.domain.voice.LiveSession
+import br.com.andwele.sous.core.domain.voice.LiveSetup
+import br.com.andwele.sous.core.domain.voice.MicEvent
+import br.com.andwele.sous.core.domain.voice.MicGateway
+import br.com.andwele.sous.core.domain.voice.SpeakerGateway
+import br.com.andwele.sous.core.ui.VoiceState
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.launch
+
+/** Why the voice is not available; the dock shows it instead of the hint. */
+enum class VoiceNotice { NO_KEY, NO_MIC, KEY_REFUSED, UNAVAILABLE }
+
+data class VoiceUiState(val enVoice: VoiceState, val enNotice: VoiceNotice?)
+
+/**
+ * One conversation with Gemini at a time, started by a tap on the orb. Half duplex: the mic is sent only while
+ * listening, so Sous never hears itself; a tap while it speaks cuts it off. A session left listening for
+ * [lListenTimeoutMs] closes, because an open session streams (and bills) the kitchen's noise.
+ *
+ * All state is confined to [cDispatcher], which must run one coroutine at a time.
+ */
+class VoiceController(
+    private val cScope: CoroutineScope,
+    private val cDispatcher: CoroutineDispatcher,
+    private val cSecrets: SecretGateway,
+    private val cMic: MicGateway,
+    private val cLive: LiveGateway,
+    private val cSpeaker: SpeakerGateway,
+    private val cLogger: Logger,
+    private val tSetup: LiveSetup = LiveSetup(sSystemPrompt = SYSTEM_PROMPT, lsTools = emptyList()),
+    private val lListenTimeoutMs: Long = LISTEN_TIMEOUT_MS,
+) {
+    private val flState = MutableStateFlow(VoiceUiState(enVoice = VoiceState.IDLE, enNotice = null))
+    val flUiState: StateFlow<VoiceUiState> = flState.asStateFlow()
+
+    private var cSessionJob: Job? = null
+    private var cTimeout: Job? = null
+    private var cPlayback: Channel<ByteArray>? = null
+    private var iQueued = 0
+
+    // Bumped by each flush, so a write that was already under way does not count against the new reply.
+    private var iGeneration = 0
+    private var blTurnEnded = false
+
+    // After a tap cuts Sous off, the rest of that reply still arrives: drop it until the turn ends.
+    private var blDropping = false
+
+    /** The orb: idle starts, speaking interrupts, anything else ends the conversation. */
+    fun onTalk() {
+        cScope.launch(cDispatcher) {
+            when (flState.value.enVoice) {
+                VoiceState.IDLE -> cSessionJob = cScope.launch(cDispatcher) { runSession() }
+                VoiceState.SPEAKING -> {
+                    blDropping = true
+                    stopPlayback()
+                    listen()
+                }
+                VoiceState.LISTENING, VoiceState.THINKING -> cSessionJob?.cancel()
+            }
+        }
+    }
+
+    /** The cook refused the microphone permission. */
+    fun onMicDenied() {
+        flState.value = VoiceUiState(enVoice = VoiceState.IDLE, enNotice = VoiceNotice.NO_MIC)
+    }
+
+    private suspend fun runSession() {
+        show(VoiceState.THINKING)
+        val sKey = (cSecrets.read(SecretName.GEMINI_API_KEY) as? Outcome.Success)?.cValue
+            ?: return finish(VoiceNotice.NO_KEY)
+        val cSession = when (val cOpened = cLive.open(sKey, tSetup)) {
+            is Outcome.Success -> cOpened.cValue
+            is Outcome.Failure -> return finish(noticeFor(cOpened.enReason))
+        }
+        var enNotice: VoiceNotice? = null
+        try {
+            if (cSpeaker.open() is Outcome.Failure) {
+                enNotice = VoiceNotice.UNAVAILABLE
+                return
+            }
+            coroutineScope {
+                val cChannel = Channel<ByteArray>(Channel.UNLIMITED).also { cPlayback = it }
+                launch { play(cChannel) }
+                cSession.flEvents.takeWhile { cEvent ->
+                    if (cEvent is LiveEvent.Ended) {
+                        enNotice = cEvent.enReason?.let(::noticeFor)
+                        cLogger.info("voice") { "event=live_ended reason=${cEvent.enReason} code=${cEvent.iCode}" }
+                    } else {
+                        handle(cEvent, cSession)
+                    }
+                    cEvent !is LiveEvent.Ended
+                }.collect {}
+                coroutineContext[Job]?.cancelChildren()
+            }
+        } finally {
+            cSession.close()
+            cSpeaker.close()
+            cTimeout?.cancel()
+            cPlayback = null
+            finish(enNotice ?: flState.value.enNotice)
+        }
+    }
+
+    private fun CoroutineScope.handle(cEvent: LiveEvent, cSession: LiveSession) {
+        when (cEvent) {
+            LiveEvent.Ready -> {
+                launch { stream(cSession) }
+                listen()
+            }
+            is LiveEvent.Audio -> if (!blDropping) {
+                cTimeout?.cancel()
+                blTurnEnded = false
+                iQueued++
+                cPlayback?.trySend(cEvent.baPcm)
+                show(VoiceState.SPEAKING)
+            }
+            LiveEvent.Interrupted -> {
+                blDropping = false
+                stopPlayback()
+                listen()
+            }
+            LiveEvent.TurnComplete -> {
+                blDropping = false
+                blTurnEnded = true
+                if (iQueued == 0) listen()
+            }
+            // No tools are declared yet, so the model never calls one.
+            is LiveEvent.ToolCall, is LiveEvent.Ended -> Unit
+        }
+    }
+
+    private suspend fun stream(cSession: LiveSession) {
+        cMic.capture().collect { cEvent ->
+            when (cEvent) {
+                is MicEvent.Frame -> if (flState.value.enVoice == VoiceState.LISTENING) cSession.sendAudio(cEvent.baPcm)
+                is MicEvent.Failed -> {
+                    flState.value = flState.value.copy(enNotice = VoiceNotice.NO_MIC)
+                    cSession.close()
+                }
+            }
+        }
+    }
+
+    private suspend fun play(cChannel: Channel<ByteArray>) {
+        for (baPcm in cChannel) {
+            val iWriting = iGeneration
+            cSpeaker.write(baPcm)
+            if (iWriting != iGeneration) continue
+            iQueued--
+            if (iQueued == 0 && blTurnEnded) listen()
+        }
+    }
+
+    private fun stopPlayback() {
+        val cChannel = cPlayback ?: return
+        while (cChannel.tryReceive().isSuccess) Unit
+        iQueued = 0
+        iGeneration++
+        cSpeaker.flush()
+    }
+
+    private fun listen() {
+        if (flState.value.enVoice == VoiceState.LISTENING) return
+        show(VoiceState.LISTENING)
+        cTimeout?.cancel()
+        cTimeout = cScope.launch(cDispatcher) {
+            delay(lListenTimeoutMs)
+            cSessionJob?.cancel()
+        }
+    }
+
+    private fun show(enVoice: VoiceState) {
+        flState.value = VoiceUiState(enVoice = enVoice, enNotice = null)
+    }
+
+    private fun finish(enNotice: VoiceNotice?) {
+        flState.value = VoiceUiState(enVoice = VoiceState.IDLE, enNotice = enNotice)
+    }
+}
+
+private fun noticeFor(enReason: FailureReason): VoiceNotice = when (enReason) {
+    FailureReason.UNAUTHORIZED -> VoiceNotice.KEY_REFUSED
+    FailureReason.UNAVAILABLE, FailureReason.UNKNOWN -> VoiceNotice.UNAVAILABLE
+}
+
+private const val LISTEN_TIMEOUT_MS = 15_000L
+
+/** Not a secret: it ships in the public repository like any other string of the app. */
+private const val SYSTEM_PROMPT =
+    "You are Sous, a voice assistant on a tablet in a home kitchen in Brazil. Always answer in Brazilian " +
+        "Portuguese. The cook has busy hands and is often across the room: answer in one or two short spoken " +
+        "sentences, no lists and no markdown. Help with cooking: quantities, substitutions, techniques and " +
+        "timings. If you cannot do something from here, such as set a timer, say so in one sentence."
