@@ -27,5 +27,6 @@ include(":app")
 include(":core:domain")
 include(":core:telemetry")
 include(":core:ui")
+include(":feature:home")
 // Architecture rules (docs/governanca-ia/perfil-arquitetura.md); run by `./gradlew check`.
 include(":konsistTest")

@@ -110,6 +110,8 @@ dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:telemetry"))
     implementation(project(":core:ui"))
+    implementation(project(":feature:home"))
+    implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.navigation3.runtime)

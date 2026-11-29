@@ -1,0 +1,14 @@
+<resources>
+    <string name="home_greeting_morning">Bom dia</string>
+    <string name="home_greeting_afternoon">Boa tarde</string>
+    <string name="home_greeting_evening">Boa noite</string>
+    <string name="home_voice_hint">Diga “Sous”</string>
+    <string name="home_voice_hint_detail">Timers, receitas e música</string>
+    <string name="home_voice_description">Falar com o Sous</string>
+    <string name="home_timers_label">Timers</string>
+    <string name="home_timers_empty">Nada no fogo</string>
+    <string name="home_timers_example">“Sous, timer de 10 minutos”</string>
+    <string name="home_music_label">Música</string>
+    <string name="home_music_empty">Nada tocando</string>
+    <string name="home_music_example">“Sous, toca um jazz”</string>
+</resources>
