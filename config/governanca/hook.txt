@@ -1,0 +1,2 @@
+# Comando rápido no fim de cada tarefa do agente (~3 s aquecido; o CI roda tudo).
+./gradlew :konsistTest:test --offline -q

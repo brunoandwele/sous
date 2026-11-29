@@ -27,18 +27,25 @@ Nada declarado antes desta governança; nada a comparar.
 | Logs | 1 import de `android.util.Log` (template) | — | Só `core.telemetry` loga; release sem Logcat | K7 |
 
 ## 4. Regras geradas
-Preenchida no PR 3/3, com a prova de cada regra (violação sintética que falha com a mensagem).
+Código: `konsistTest/` (Konsist 0.17.3, JUnit 6), roda em `./gradlew check` e no hook de fim de tarefa
+(~3 s com o build aquecido). Prova em 2026-11-29: arquivos sintéticos em `app/src/main` e módulos temporários
+`:feature:a` e `:gateway:x`; cada regra ativa falhou com a mensagem abaixo e voltou a passar ao desfazer.
 
-| # | Regra | Ferramenta | Estado | Provada com violação sintética? |
+| # | Regra | Estado | Provada com violação sintética? | Mensagem de correção (resumo) |
 | --- | --- | --- | --- | --- |
-| G1 | Dependências `project(...)` só no sentido permitido | Konsist (lê `build.gradle.kts`) | PR 3/3 | — |
-| K1 | `feature.X` não importa `feature.Y` nem `gateway.*` | Konsist | PR 3/3 | — |
-| K2 | `core.domain` sem `android.*`, `androidx.*`, `feature.*`, `gateway.*` | Konsist | PR 3/3 | — |
-| K3 | `gateway.*` não importa `feature.*`, `core.ui` nem `app` | Konsist | PR 3/3 | — |
-| K4 | Só `gateway.*` importa SDK externo, `AudioRecord`, `TextToSpeech` | Konsist | desligada (PROPOSTA) | — |
-| K5 | Sem `@Inject` em campo; `*Container`/`*Locator` só em `:app` | Konsist | PR 3/3 | — |
-| K6 | Interfaces `*Gateway` de `core.domain` retornam `Outcome<…>` ou `Flow<…>` | Konsist | PR 3/3 | — |
-| K7 | Só `core.telemetry` importa `android.util.Log`/`androidx.tracing`; sem `println` | Konsist | PR 3/3 | — |
+| G1 | Dependências entre módulos só para dentro (`project(...)` e `projects.*`) | ativa | sim (`:feature:a -> :gateway:x`); acessor `projects.*` não provado | contrato em `:core:domain`, `:app` liga |
+| K1 | `feature.X` não importa `feature.Y` nem `gateway.*` | ativa | sim | contrato em core.domain, injetado |
+| K2 | `core.domain` sem Android, AndroidX ou outro módulo do projeto | ativa | sim (`android.content.Context`) | interface em core.domain |
+| K3 | `gateway.*` importa só `core.domain` (e a si mesmo) | ativa | sim (gateway importando feature) | mover o necessário para core.domain |
+| K4 | Só `gateway.*` importa SDK externo, `AudioRecord`, audiofx, TTS | `@Disabled` (PROPOSTA) | não: ligar após confirmar a lista | envolver o SDK num gateway |
+| K5 | Sem `@Inject` em propriedade; `*Container`/`*Locator` só em `:app` | ativa | sim (os dois casos) | construtor; container só em `:app` |
+| K6 | Funções de interfaces `*Gateway` em core.domain retornam `Outcome`/`Outcome<…>`/`Flow<…>` | ativa | sim (`Boolean` acusado; `Flow` e `Outcome` aceitos) | capturar a exceção no gateway |
+| K7 | Só `core.telemetry` importa `android.util.Log`/`androidx.tracing`; sem `print`/`println`/`System.out` | ativa | sim (import e `println`; em comentário e string não acusa) | usar o Logger do core.domain |
+
+Nomes que o código futuro precisa seguir para as regras valerem: pacotes `br.com.andwele.sous.core.domain`,
+`.core.ui`, `.core.telemetry`, `.feature.<nome>`, `.gateway.<nome>`; tipo selado `Outcome` (F1/F2).
+Atualização planejada: Konsist 0.18.x junto com a subida do Kotlin para 2.4 (a 0.18 usa metadados do
+Kotlin 2.4, ilegíveis pelo compilador 2.2).
 
 ## 5. Dívida registrada
 Nenhuma: projeto novo. O template atual (`MainActivity` em `br.com.andwele.sous`) fica no pacote raiz de

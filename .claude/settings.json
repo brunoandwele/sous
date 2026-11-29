@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(*.jks)",
+      "Read(*.keystore)",
+      "Read(keystore.properties)",
+      "Edit(/.github/workflows/**)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/agents/**)",
+      "Edit(/config/governanca/**)",
+      "Edit(/scripts/governanca/**)",
+      "Edit(/konsistTest/**)",
+      "Edit(**/*-baseline.xml)",
+      "Edit(/device/backup/**)",
+      "Read(/device/backup/**)",
+      "Read(/device/hwparam.json)",
+      "Read(/device/.state)",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr review *)",
+      "Bash(gh pr edit * --add-label *)",
+      "Bash(gh pr edit * --remove-label *)",
+      "Bash(gh label *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh repo delete *)",
+      "Bash(gh ruleset *)",
+      "Bash(gh secret *)",
+      "Bash(gh variable *)",
+      "Bash(gh api * -X *)",
+      "Bash(gh api * --method *)",
+      "Bash(gh api * -f *)",
+      "Bash(gh api * -F *)",
+      "Bash(gh api * --field *)",
+      "Bash(gh api * --raw-field *)",
+      "Bash(gh api * --input *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * main)",
+      "Bash(git push * main:*)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": false,
+    "failIfUnavailable": false,
+    "filesystem": {
+      "allowWrite": [
+        "~/.gradle",
+        "~/.android"
+      ],
+      "denyWrite": [
+        "./.github/workflows",
+        "./.claude/settings.json",
+        "./.claude/agents",
+        "./config/governanca",
+        "./scripts/governanca",
+        "./konsistTest",
+        "./device/backup"
+      ],
+      "denyRead": [
+        "./device/backup",
+        "./device/hwparam.json",
+        "./device/.state"
+      ]
+    },
+    "excludedCommands": [
+      "adb *",
+      "gh *",
+      "./gradlew *"
+    ],
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "api.github.com",
+        "*.githubusercontent.com"
+      ]
+    }
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/governanca/hook_fim_da_tarefa.py\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
