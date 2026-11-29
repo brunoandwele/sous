@@ -4,6 +4,8 @@ import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
@@ -94,6 +96,25 @@ object SousMotion {
     const val EXIT_MS = 160
     const val PRESS_MS = 100
     const val PRESS_SCALE = 0.97f
+
+    /** Screens move on a critically damped spring: it can be interrupted mid-way and never overshoots. */
+    const val SCREEN_STIFFNESS = 380f
+    const val SCREEN_DAMPING = 1f
+
+    /** What the hand moves gets a hint of bounce, like a card settling under a finger. */
+    const val TOUCH_STIFFNESS = 700f
+    const val TOUCH_DAMPING = 0.78f
+
+    /** A pushed screen glides a quarter of the width instead of sliding across the whole screen. */
+    const val PUSH_OFFSET_FRACTION = 0.25f
+
+    /** The screen behind recedes a little, so the new one reads as on top of it. */
+    const val BEHIND_SCALE = 0.94f
+
+    fun <T> screenSpring(tVisibilityThreshold: T? = null): SpringSpec<T> =
+        spring(dampingRatio = SCREEN_DAMPING, stiffness = SCREEN_STIFFNESS, visibilityThreshold = tVisibilityThreshold)
+
+    fun <T> touchSpring(): SpringSpec<T> = spring(dampingRatio = TOUCH_DAMPING, stiffness = TOUCH_STIFFNESS)
 }
 
 /** False when the system's "Remove animations" is on; transitions are then skipped, not shortened. */

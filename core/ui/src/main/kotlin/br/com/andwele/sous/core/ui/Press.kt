@@ -2,7 +2,6 @@ package br.com.andwele.sous.core.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -14,7 +13,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 
 /**
- * Click with the brand's press feedback: a short scale-down, no ripple. A ripple redraws an area every frame,
+ * Click with the brand's press feedback: a springy scale-down, no ripple. The spring picks up from wherever the
+ * scale is, so a quick tap never jumps. A ripple redraws an area every frame,
  * and the scale stays in the render layer, so it never re-lays out the content.
  */
 @Composable
@@ -24,7 +24,7 @@ fun Modifier.sousClickable(sOnClickLabel: String? = null, fnOnClick: () -> Unit)
     val fScale by animateFloatAsState(
         targetValue = if (blIsPressed) SousMotion.PRESS_SCALE else 1f,
         animationSpec = if (SousTheme.blAnimationsEnabled) {
-            tween(durationMillis = SousMotion.PRESS_MS, easing = SousMotion.OUT)
+            SousMotion.touchSpring()
         } else {
             snap()
         },
