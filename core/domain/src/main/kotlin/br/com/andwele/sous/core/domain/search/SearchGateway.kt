@@ -15,4 +15,10 @@ data class SearchResult(val sAnswer: String?, val lsSources: List<SearchSource>)
 interface SearchGateway {
     /** UNAUTHORIZED when no key is saved or the service refused it; UNAVAILABLE when offline or over the quota. */
     suspend fun search(sQuestion: String): Outcome<SearchResult>
+
+    /**
+     * The address of one photo of [sSubject], such as a dish; null when the search found none. Same failures as
+     * [search]. Without an implementation there is never a photo.
+     */
+    suspend fun findImage(sSubject: String): Outcome<String?> = Outcome.Success(null)
 }

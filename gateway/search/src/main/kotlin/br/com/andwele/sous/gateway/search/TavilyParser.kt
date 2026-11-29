@@ -20,6 +20,17 @@ internal object TavilyParser {
         val sAnswer = if (cRoot.isNull("answer")) null else cRoot.optString("answer").clip(MAX_ANSWER_CHARS)
         return SearchResult(sAnswer = sAnswer?.takeIf { it.isNotEmpty() }, lsSources = lsSources)
     }
+
+    /**
+     * The first HTTPS photo in `images`, which holds plain URLs, or `{url, description}` objects when descriptions
+     * are asked for. Plain HTTP is skipped: Android blocks cleartext by default.
+     */
+    fun firstImage(sJson: String): String? {
+        val cImages = JSONObject(sJson).optJSONArray("images") ?: return null
+        return (0 until cImages.length())
+            .map { iIndex -> cImages.optJSONObject(iIndex)?.optString("url") ?: cImages.optString(iIndex) }
+            .firstOrNull { it.startsWith("https://") }
+    }
 }
 
 /** Collapses whitespace and cuts at [iMax] characters, marking the cut with an ellipsis. */

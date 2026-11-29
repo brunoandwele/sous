@@ -57,8 +57,12 @@ class RecipeState : RecipeDisplay {
         }
     }
 
-    fun setImage(sUrl: String) {
-        flMutable.update { tState -> tState.copy(tRecipe = tState.tRecipe?.copy(sImageUrl = sUrl)) }
+    /** Only for the recipe still on screen: a photo found late must not land on the next recipe. */
+    fun setImage(sForTitle: String, sUrl: String) {
+        flMutable.update { tState ->
+            val tRecipe = tState.tRecipe
+            if (tRecipe?.sTitle == sForTitle) tState.copy(tRecipe = tRecipe.copy(sImageUrl = sUrl)) else tState
+        }
     }
 }
 

@@ -33,7 +33,13 @@ class TavilySearchGateway(
         .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build(),
 ) : SearchGateway {
-    override suspend fun search(sQuestion: String): Outcome<SearchResult> = withContext(Dispatchers.IO) {
+    override suspend fun search(sQuestion: String): Outcome<SearchResult> =
+        post(requestBody(sQuestion), TavilyParser::result)
+
+    override suspend fun findImage(sSubject: String): Outcome<String?> =
+        post(imageRequestBody(sSubject), TavilyParser::firstImage)
+
+    private suspend fun <T> post(sBody: String, fnParse: (String) -> T): Outcome<T> = withContext(Dispatchers.IO) {
         val sKey = when (val cKey = cSecrets.read(SecretName.TAVILY_API_KEY)) {
             is Outcome.Success -> cKey.cValue ?: return@withContext Outcome.Failure(FailureReason.UNAUTHORIZED)
             is Outcome.Failure -> return@withContext cKey
@@ -41,12 +47,12 @@ class TavilySearchGateway(
         val cRequest = Request.Builder()
             .url(SEARCH_URL)
             .header("Authorization", "Bearer $sKey")
-            .post(requestBody(sQuestion).toRequestBody(JSON))
+            .post(sBody.toRequestBody(JSON))
             .build()
         try {
             cClient.newCall(cRequest).await().use { cResponse ->
                 when {
-                    cResponse.isSuccessful -> Outcome.Success(TavilyParser.result(cResponse.body.string()))
+                    cResponse.isSuccessful -> Outcome.Success(fnParse(cResponse.body.string()))
                     cResponse.code == HTTP_UNAUTHORIZED || cResponse.code == HTTP_FORBIDDEN ->
                         Outcome.Failure(FailureReason.UNAUTHORIZED)
                     // 429 and Tavily's 432/433 are quota limits: the service is fine, just not for now.
@@ -89,6 +95,16 @@ internal fun requestBody(sQuestion: String): String = JSONObject()
     .put("search_depth", "basic")
     .put("include_answer", "basic")
     .put("max_results", MAX_RESULTS)
+    .put("country", "brazil")
+    .toString()
+
+/** A photo of a dish costs the same 1 credit; no answer, one source, so the response stays small. */
+internal fun imageRequestBody(sSubject: String): String = JSONObject()
+    .put("query", "$sSubject receita foto")
+    .put("search_depth", "basic")
+    .put("include_answer", false)
+    .put("include_images", true)
+    .put("max_results", 1)
     .put("country", "brazil")
     .toString()
 
