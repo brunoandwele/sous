@@ -17,6 +17,9 @@ updates:
       # 2.x is a different, heavier API; stay on the 1.x wrapper over android.os.Trace.
       - dependency-name: "androidx.tracing:tracing"
         versions: [">= 2.0.0"]
+      # Navigation 3 1.2+ requires minSdk 24.
+      - dependency-name: "androidx.navigation3:*"
+        versions: [">= 1.2.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -4,16 +4,20 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
 import br.com.andwele.sous.core.domain.telemetry.info
 import br.com.andwele.sous.core.domain.telemetry.trace
-import br.com.andwele.sous.ui.theme.SousTheme
+import br.com.andwele.sous.core.ui.SousTheme
+
+/**
+ * Navigation keys. Plain objects: the back stack is not saved across process death yet, so the keys need no
+ * serialization (rememberNavBackStack would require @Serializable NavKeys and the serialization plugin).
+ */
+data object HomeKey
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,12 +27,7 @@ class MainActivity : ComponentActivity() {
             enableEdgeToEdge()
             setContent {
                 SousTheme {
-                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                        Greeting(
-                            name = "Android",
-                            modifier = Modifier.padding(innerPadding)
-                        )
-                    }
+                    SousNavDisplay()
                 }
             }
         }
@@ -37,17 +36,13 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
+private fun SousNavDisplay() {
+    val lsBackStack = remember { mutableStateListOf<Any>(HomeKey) }
+    NavDisplay(
+        backStack = lsBackStack,
+        onBack = { lsBackStack.removeLastOrNull() },
+        entryProvider = entryProvider {
+            entry<HomeKey> { HomeScreen() }
+        },
     )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    SousTheme {
-        Greeting("Android")
-    }
 }
