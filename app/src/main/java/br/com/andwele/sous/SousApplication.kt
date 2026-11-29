@@ -1,25 +1,36 @@
 package br.com.andwele.sous
 
 import android.app.Application
+import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.SystemClock
+import br.com.andwele.sous.core.domain.Outcome
+import br.com.andwele.sous.core.domain.alarm.AlarmGateway
 import br.com.andwele.sous.core.domain.telemetry.LogLevel
 import br.com.andwele.sous.core.domain.telemetry.Logger
 import br.com.andwele.sous.core.domain.telemetry.Tracer
+import br.com.andwele.sous.core.domain.telemetry.warn
 import br.com.andwele.sous.core.telemetry.AndroidxTracer
 import br.com.andwele.sous.core.telemetry.CrashJournal
 import br.com.andwele.sous.core.telemetry.LogcatLogger
 import br.com.andwele.sous.feature.home.HomeState
 import br.com.andwele.sous.feature.home.TimersState
+import br.com.andwele.sous.gateway.alarm.MediaPlayerAlarmGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 import java.util.TimeZone
 
 /** Hand-written DI: the only place that picks implementations. Features and gateways receive these by constructor. */
-class AppContainer(blIsDebuggable: Boolean, blForceAppTracing: Boolean, cFilesDir: File) {
+class AppContainer(
+    blIsDebuggable: Boolean,
+    blForceAppTracing: Boolean,
+    cFilesDir: File,
+    cAppContext: Context,
+) {
     val cLogger: Logger = LogcatLogger(enMinLevel = if (blIsDebuggable) LogLevel.DEBUG else LogLevel.WARN)
     val cTracer: Tracer = AndroidxTracer(blForceAppTracing = blForceAppTracing)
     val cCrashJournal = CrashJournal(
@@ -42,6 +53,23 @@ class AppContainer(blIsDebuggable: Boolean, blForceAppTracing: Boolean, cFilesDi
 
     // Monotonic: a wall-clock change (NTP, manual) must never shorten or stretch a running timer.
     val cTimersState by lazy { TimersState(cScope = cAppScope, fnNowMs = SystemClock::elapsedRealtime) }
+
+    private val cAlarm: AlarmGateway = MediaPlayerAlarmGateway(cContext = cAppContext)
+
+    /**
+     * Rings while a finished timer waits for "Pronto", whatever screen is showing. Runs for the whole process;
+     * the signal wakes once per timer end, so it costs nothing while timers count down.
+     */
+    fun startAlarm() {
+        cAppScope.launch {
+            cTimersState.flAnyDone.collect { blAnyDone ->
+                val cOutcome = if (blAnyDone) cAlarm.start() else cAlarm.stop()
+                if (cOutcome is Outcome.Failure) {
+                    cLogger.warn("alarm") { "event=alarm_failed ringing=$blAnyDone reason=${cOutcome.enReason}" }
+                }
+            }
+        }
+    }
 }
 
 class SousApplication : Application() {
@@ -50,11 +78,13 @@ class SousApplication : Application() {
             blIsDebuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
             blForceAppTracing = BuildConfig.FORCE_APP_TRACING,
             cFilesDir = filesDir,
+            cAppContext = this,
         )
     }
 
     override fun onCreate() {
         super.onCreate()
         cContainer.cCrashJournal.install()
+        cContainer.startAlarm()
     }
 }

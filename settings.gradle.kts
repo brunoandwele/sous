@@ -28,5 +28,6 @@ include(":core:domain")
 include(":core:telemetry")
 include(":core:ui")
 include(":feature:home")
+include(":gateway:alarm")
 // Architecture rules (docs/governanca-ia/perfil-arquitetura.md); run by `./gradlew check`.
 include(":konsistTest")

@@ -111,6 +111,7 @@ dependencies {
     implementation(project(":core:telemetry"))
     implementation(project(":core:ui"))
     implementation(project(":feature:home"))
+    implementation(project(":gateway:alarm"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
