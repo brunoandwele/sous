@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -42,35 +41,48 @@ import br.com.andwele.sous.core.ui.SousTheme
 /** Navigation 3 key of this screen; only :app maps keys to screens. */
 data object SettingsKey
 
+/** One key card: its status, what to say about it and what its buttons do. */
+internal data class KeyCardModel(
+    val cStatus: KeyStatus,
+    val iLabel: Int,
+    val iInvalid: Int,
+    val iHint: Int,
+    val fnOnSave: (String) -> Unit,
+    val fnOnClear: () -> Unit,
+)
+
 @Composable
 fun SettingsScreen(cState: SettingsState, fnOnBack: () -> Unit, modifier: Modifier = Modifier) {
     LaunchedEffect(cState) { cState.load() }
-    val cStatus by cState.flKeyStatus.collectAsState()
+    val cGeminiStatus by cState.cGeminiKey.flKeyStatus.collectAsState()
+    val cSearchStatus by cState.cSearchKey.flKeyStatus.collectAsState()
     SettingsContent(
-        cStatus = cStatus,
-        fnOnSave = cState::save,
-        fnOnClear = cState::clear,
+        lsCards = listOf(
+            KeyCardModel(
+                cStatus = cGeminiStatus,
+                iLabel = R.string.settings_key_label,
+                iInvalid = R.string.settings_key_invalid,
+                iHint = R.string.settings_key_hint,
+                fnOnSave = cState.cGeminiKey::save,
+                fnOnClear = cState.cGeminiKey::clear,
+            ),
+            KeyCardModel(
+                cStatus = cSearchStatus,
+                iLabel = R.string.settings_search_key_label,
+                iInvalid = R.string.settings_search_key_invalid,
+                iHint = R.string.settings_search_key_hint,
+                fnOnSave = cState.cSearchKey::save,
+                fnOnClear = cState.cSearchKey::clear,
+            ),
+        ),
         fnOnBack = fnOnBack,
         modifier = modifier,
     )
 }
 
 @Composable
-internal fun SettingsContent(
-    cStatus: KeyStatus,
-    fnOnSave: (String) -> Unit,
-    fnOnClear: () -> Unit,
-    fnOnBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun SettingsContent(lsCards: List<KeyCardModel>, fnOnBack: () -> Unit, modifier: Modifier = Modifier) {
     val cColors = SousTheme.cColors
-    val cTypography = SousTheme.cTypography
-    // Plain remember, not rememberSaveable: the typed key must never land in the saved-state bundle.
-    var sInput by remember { mutableStateOf("") }
-    val fnSave = {
-        fnOnSave(sInput)
-        sInput = ""
-    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -82,79 +94,91 @@ internal fun SettingsContent(
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             BasicText(
                 text = stringResource(R.string.settings_title),
-                style = cTypography.cTitle.copy(color = cColors.cInk),
+                style = SousTheme.cTypography.cTitle.copy(color = cColors.cInk),
                 modifier = Modifier.weight(1f),
             )
             SousPill(sText = stringResource(R.string.settings_back), fnOnClick = fnOnBack)
         }
-        SousCard(modifier = Modifier.widthIn(max = 760.dp)) {
-            BasicText(
-                text = stringResource(R.string.settings_key_label).uppercase(),
-                style = cTypography.cLabel.copy(color = cColors.cSecondary),
-            )
-            Spacer(Modifier.padding(top = 12.dp))
-            BasicText(text = statusText(cStatus), style = cTypography.cTitle.copy(color = cColors.cInk))
-            Spacer(Modifier.padding(top = SousSpacing.GAP))
-            BasicTextField(
-                value = sInput,
-                onValueChange = { sInput = it },
-                singleLine = true,
-                textStyle = cTypography.cBody.copy(color = cColors.cInk),
-                cursorBrush = SolidColor(cColors.cAccent),
-                // Password type keeps the keyboard from learning or suggesting the key.
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { fnSave() }),
-                modifier = Modifier.fillMaxWidth(),
-                decorationBox = { fnInnerField ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = SousShape.MIN_TARGET)
-                            .border(SousShape.HAIRLINE_WIDTH, cColors.cHairline, SousShape.PILL)
-                            .padding(horizontal = SousSpacing.PILL_PADDING_X),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (sInput.isEmpty()) {
-                            BasicText(
-                                text = stringResource(R.string.settings_key_placeholder),
-                                style = cTypography.cBody.copy(color = cColors.cSecondary),
-                            )
-                        }
-                        fnInnerField()
+        Row(horizontalArrangement = Arrangement.spacedBy(SousSpacing.GAP)) {
+            lsCards.forEach { tCard -> KeyCard(tCard = tCard, modifier = Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+private fun KeyCard(tCard: KeyCardModel, modifier: Modifier = Modifier) {
+    val cColors = SousTheme.cColors
+    val cTypography = SousTheme.cTypography
+    // Plain remember, not rememberSaveable: the typed key must never land in the saved-state bundle.
+    var sInput by remember { mutableStateOf("") }
+    val fnSave = {
+        tCard.fnOnSave(sInput)
+        sInput = ""
+    }
+    SousCard(modifier = modifier) {
+        BasicText(
+            text = stringResource(tCard.iLabel).uppercase(),
+            style = cTypography.cLabel.copy(color = cColors.cSecondary),
+        )
+        Spacer(Modifier.padding(top = 12.dp))
+        BasicText(text = statusText(tCard), style = cTypography.cTitle.copy(color = cColors.cInk))
+        Spacer(Modifier.padding(top = SousSpacing.GAP))
+        BasicTextField(
+            value = sInput,
+            onValueChange = { sInput = it },
+            singleLine = true,
+            textStyle = cTypography.cBody.copy(color = cColors.cInk),
+            cursorBrush = SolidColor(cColors.cAccent),
+            // Password type keeps the keyboard from learning or suggesting the key.
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(onDone = { fnSave() }),
+            modifier = Modifier.fillMaxWidth(),
+            decorationBox = { fnInnerField ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = SousShape.MIN_TARGET)
+                        .border(SousShape.HAIRLINE_WIDTH, cColors.cHairline, SousShape.PILL)
+                        .padding(horizontal = SousSpacing.PILL_PADDING_X),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (sInput.isEmpty()) {
+                        BasicText(
+                            text = stringResource(R.string.settings_key_placeholder),
+                            style = cTypography.cBody.copy(color = cColors.cSecondary),
+                        )
                     }
-                },
-            )
-            Spacer(Modifier.padding(top = 12.dp))
-            BasicText(
-                text = stringResource(R.string.settings_key_hint),
-                style = cTypography.cBody.copy(color = cColors.cSecondary),
-            )
-            Spacer(Modifier.padding(top = SousSpacing.GAP))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                SousPill(
-                    sText = stringResource(R.string.settings_key_save),
-                    blIsActive = sInput.isNotBlank(),
-                    fnOnClick = fnSave,
-                )
-                if (cStatus is KeyStatus.Saved) {
-                    SousPill(sText = stringResource(R.string.settings_key_clear), fnOnClick = fnOnClear)
+                    fnInnerField()
                 }
+            },
+        )
+        Spacer(Modifier.padding(top = 12.dp))
+        BasicText(text = stringResource(tCard.iHint), style = cTypography.cBody.copy(color = cColors.cSecondary))
+        Spacer(Modifier.padding(top = SousSpacing.GAP))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SousPill(
+                sText = stringResource(R.string.settings_key_save),
+                blIsActive = sInput.isNotBlank(),
+                fnOnClick = fnSave,
+            )
+            if (tCard.cStatus is KeyStatus.Saved) {
+                SousPill(sText = stringResource(R.string.settings_key_clear), fnOnClick = tCard.fnOnClear)
             }
         }
     }
 }
 
 @Composable
-private fun statusText(cStatus: KeyStatus): String = when (cStatus) {
+private fun statusText(tCard: KeyCardModel): String = when (val cStatus = tCard.cStatus) {
     KeyStatus.Loading -> stringResource(R.string.settings_key_loading)
     KeyStatus.Missing -> stringResource(R.string.settings_key_missing)
     is KeyStatus.Saved -> stringResource(R.string.settings_key_saved, cStatus.sTail)
-    KeyStatus.Invalid -> stringResource(R.string.settings_key_invalid)
+    KeyStatus.Invalid -> stringResource(tCard.iInvalid)
     KeyStatus.Unavailable -> stringResource(R.string.settings_key_unavailable)
 }
 
@@ -162,6 +186,26 @@ private fun statusText(cStatus: KeyStatus): String = when (cStatus) {
 @Composable
 private fun SettingsContentPreview() {
     SousTheme {
-        SettingsContent(cStatus = KeyStatus.Saved(sTail = "x9Q_"), fnOnSave = {}, fnOnClear = {}, fnOnBack = {})
+        SettingsContent(
+            lsCards = listOf(
+                KeyCardModel(
+                    cStatus = KeyStatus.Saved(sTail = "x9Q_"),
+                    iLabel = R.string.settings_key_label,
+                    iInvalid = R.string.settings_key_invalid,
+                    iHint = R.string.settings_key_hint,
+                    fnOnSave = {},
+                    fnOnClear = {},
+                ),
+                KeyCardModel(
+                    cStatus = KeyStatus.Missing,
+                    iLabel = R.string.settings_search_key_label,
+                    iInvalid = R.string.settings_search_key_invalid,
+                    iHint = R.string.settings_search_key_hint,
+                    fnOnSave = {},
+                    fnOnClear = {},
+                ),
+            ),
+            fnOnBack = {},
+        )
     }
 }

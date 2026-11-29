@@ -25,7 +25,7 @@ class KeystoreSecretGatewayTest {
     @Before
     @After
     fun eraseEverything() = runTest {
-        cGateway.clear(SecretName.GEMINI_API_KEY)
+        SecretName.entries.forEach { cGateway.clear(it) }
         cDir.deleteRecursively()
     }
 
@@ -40,6 +40,16 @@ class KeystoreSecretGatewayTest {
 
         assertEquals(Outcome.Success(sFakeValue), cGateway.read(SecretName.GEMINI_API_KEY))
         assertFalse(String(cBlob.readBytes(), Charsets.ISO_8859_1).contains(sFakeValue))
+    }
+
+    @Test
+    fun eachSecretKeepsItsOwnValue() = runTest {
+        cGateway.write(SecretName.GEMINI_API_KEY, sFakeValue)
+        cGateway.write(SecretName.TAVILY_API_KEY, "second-value")
+        cGateway.clear(SecretName.TAVILY_API_KEY)
+
+        assertEquals(Outcome.Success(sFakeValue), cGateway.read(SecretName.GEMINI_API_KEY))
+        assertEquals(Outcome.Success(null), cGateway.read(SecretName.TAVILY_API_KEY))
     }
 
     @Test

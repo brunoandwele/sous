@@ -20,24 +20,32 @@ class SettingsStateTest {
     /** Built at runtime so no key-shaped literal sits in the source for the secret scanners. */
     private val sFakeKey = "AIza" + "Sy0123456789abcdefghijklmnopqr-_XYZ"
 
-    private class FakeSecrets(var sStored: String? = null, var blFails: Boolean = false) : SecretGateway {
+    /** Built at runtime for the same reason. */
+    private val sFakeSearchKey = "tvly-" + "dev-0123456789abcdefghijKLMNOP"
+
+    private class FakeSecrets(sStored: String? = null, var blFails: Boolean = false) : SecretGateway {
+        val mpStored = mutableMapOf<SecretName, String>().apply { sStored?.let { put(SecretName.GEMINI_API_KEY, it) } }
+        val sStored: String? get() = mpStored[SecretName.GEMINI_API_KEY]
+
         override suspend fun read(enName: SecretName): Outcome<String?> =
-            if (blFails) Outcome.Failure(FailureReason.UNAVAILABLE) else Outcome.Success(sStored)
+            if (blFails) Outcome.Failure(FailureReason.UNAVAILABLE) else Outcome.Success(mpStored[enName])
 
         override suspend fun write(enName: SecretName, sValue: String): Outcome<Unit> {
             if (blFails) return Outcome.Failure(FailureReason.UNAVAILABLE)
-            sStored = sValue
+            mpStored[enName] = sValue
             return Outcome.Success(Unit)
         }
 
         override suspend fun clear(enName: SecretName): Outcome<Unit> {
-            sStored = null
+            mpStored.remove(enName)
             return Outcome.Success(Unit)
         }
     }
 
-    private fun TestScope.settingsState(cSecrets: SecretGateway) =
+    private fun TestScope.settings(cSecrets: SecretGateway) =
         SettingsState(cScope = TestScope(UnconfinedTestDispatcher(testScheduler)), cSecrets = cSecrets)
+
+    private fun TestScope.settingsState(cSecrets: SecretGateway) = settings(cSecrets).cGeminiKey
 
     @Test
     fun showsOnlyTheLastFourCharactersOfAStoredKey() = runTest {
@@ -97,5 +105,40 @@ class SettingsStateTest {
         assertFalse(isPlausibleGeminiKey("AQ.short"))
         assertFalse(isPlausibleGeminiKey(sAuthKey + " sentence"))
         assertFalse(isPlausibleGeminiKey("AQ" + sAuthKey.drop(3)))
+    }
+
+    @Test
+    fun theSearchKeyIsStoredApartFromTheGeminiKey() = runTest {
+        val cSecrets = FakeSecrets(sStored = sFakeKey)
+        val cState = settings(cSecrets)
+        cState.load()
+        assertEquals(KeyStatus.Missing, cState.cSearchKey.flKeyStatus.value)
+
+        cState.cSearchKey.save(sFakeSearchKey)
+        assertEquals(sFakeSearchKey, cSecrets.mpStored[SecretName.TAVILY_API_KEY])
+        assertEquals(KeyStatus.Saved(sTail = "MNOP"), cState.cSearchKey.flKeyStatus.value)
+
+        cState.cSearchKey.clear()
+        assertEquals(sFakeKey, cSecrets.sStored)
+        assertEquals(KeyStatus.Saved(sTail = "_XYZ"), cState.cGeminiKey.flKeyStatus.value)
+    }
+
+    @Test
+    fun aGeminiKeyIsNotASearchKey() = runTest {
+        val cSecrets = FakeSecrets()
+        val cState = settings(cSecrets)
+
+        cState.cSearchKey.save(sFakeKey)
+        assertEquals(KeyStatus.Invalid, cState.cSearchKey.flKeyStatus.value)
+        assertTrue(cSecrets.mpStored.isEmpty())
+    }
+
+    @Test
+    fun onlyTavilyKeyShapesArePlausible() {
+        assertTrue(isPlausibleTavilyKey(sFakeSearchKey))
+        assertFalse(isPlausibleTavilyKey("tvly-short"))
+        assertFalse(isPlausibleTavilyKey("tvlx-" + sFakeSearchKey.drop(5)))
+        assertFalse(isPlausibleTavilyKey("$sFakeSearchKey sentence"))
+        assertFalse(isPlausibleTavilyKey(""))
     }
 }
