@@ -1,0 +1,4 @@
+# Release records no trace sections; the benchmark build type keeps them (see app/build.gradle.kts).
+-assumevalues class br.com.andwele.sous.core.domain.telemetry.TelemetryFlags {
+    public static boolean tracesEnabled() return false;
+}
