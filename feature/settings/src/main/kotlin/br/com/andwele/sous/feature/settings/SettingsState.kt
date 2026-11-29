@@ -63,11 +63,23 @@ class SettingsState(
     }
 }
 
-/** Google API keys are "AIza" plus 35 URL-safe characters. Anything else is a typo or a pasted sentence. */
-internal fun isPlausibleGeminiKey(sKey: String): Boolean =
-    sKey.length == KEY_LENGTH && sKey.startsWith(KEY_PREFIX) &&
-        sKey.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '_' }
+/**
+ * Two shapes: standard keys are "AIza" plus 35 URL-safe characters; auth keys, the only kind AI Studio has created
+ * since May 2026, are "AQ." plus a token whose length is not documented. Anything else is a typo or a pasted sentence.
+ */
+internal fun isPlausibleGeminiKey(sKey: String): Boolean = when {
+    sKey.startsWith(STANDARD_KEY_PREFIX) -> sKey.length == STANDARD_KEY_LENGTH && sKey.all(::isUrlSafe)
+    sKey.startsWith(AUTH_KEY_PREFIX) -> sKey.length >= AUTH_KEY_MIN_LENGTH && sKey.all { isUrlSafe(it) || it == '.' }
+    else -> false
+}
 
-private const val KEY_PREFIX = "AIza"
-private const val KEY_LENGTH = 39
+private fun isUrlSafe(chValue: Char): Boolean =
+    chValue in 'A'..'Z' || chValue in 'a'..'z' || chValue in '0'..'9' || chValue == '-' || chValue == '_'
+
+private const val STANDARD_KEY_PREFIX = "AIza"
+private const val STANDARD_KEY_LENGTH = 39
+private const val AUTH_KEY_PREFIX = "AQ."
+
+/** Real auth keys are about 50 characters; 20 still catches a half-pasted one. */
+private const val AUTH_KEY_MIN_LENGTH = 20
 private const val TAIL_LENGTH = 4
