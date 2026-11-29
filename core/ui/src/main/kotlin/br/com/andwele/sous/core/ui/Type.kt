@@ -19,6 +19,8 @@ val GEIST = FontFamily(
 /** Sizes are read from across the kitchen on a 10" 1280×800 panel. */
 @Immutable
 class SousTypography(
+    /** The home clock, read from across the room. */
+    val cHero: TextStyle,
     /** Clock and timers: digits of fixed width. */
     val cDisplay: TextStyle,
     val cTitle: TextStyle,
@@ -27,6 +29,14 @@ class SousTypography(
 )
 
 val SOUS_TYPOGRAPHY = SousTypography(
+    cHero = TextStyle(
+        fontFamily = GEIST,
+        fontWeight = FontWeight.Light,
+        fontSize = 168.sp,
+        lineHeight = 168.sp,
+        letterSpacing = (-0.04).em,
+        fontFeatureSettings = "tnum",
+    ),
     cDisplay = TextStyle(
         fontFamily = GEIST,
         fontWeight = FontWeight.Light,

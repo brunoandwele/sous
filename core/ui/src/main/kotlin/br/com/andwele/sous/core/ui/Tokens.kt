@@ -68,6 +68,20 @@ object SousShape {
     val MIN_TARGET = 48.dp
 }
 
+/** Layout rhythm in dp; on the M10A (160 dpi) 1 dp is 1 px, so on-device screenshots measure exactly. */
+object SousSpacing {
+    /** Left and right screen margin. */
+    val SCREEN_X = 48.dp
+
+    /** Top and bottom screen margin. */
+    val SCREEN_Y = 40.dp
+
+    /** Between cards and between columns. */
+    val GAP = 24.dp
+    val CARD_PADDING = 28.dp
+    val PILL_PADDING_X = 24.dp
+}
+
 /** Only translation, scale and alpha are animated, so an animation never triggers layout. */
 object SousMotion {
     /** Strong ease-out, no overshoot: everything that enters, leaves or answers a touch. */
