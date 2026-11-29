@@ -20,7 +20,7 @@ index 2a2c924..a5b8063 100644
          val sdkPrefixes = listOf(
 diff --git a/konsistTest/src/test/kotlin/br/com/andwele/sous/konsist/HungarianNotationTest.kt b/konsistTest/src/test/kotlin/br/com/andwele/sous/konsist/HungarianNotationTest.kt
 new file mode 100644
-index 0000000..70857d7
+index 0000000..ac87466
 --- /dev/null
 +++ b/konsistTest/src/test/kotlin/br/com/andwele/sous/konsist/HungarianNotationTest.kt
 @@ -0,0 +1,113 @@
@@ -108,7 +108,7 @@ index 0000000..70857d7
 +
 +/** Compose convention (and lint check): CompositionLocal keys are named `LocalX`. */
 +private fun isCompositionLocal(sName: String, sText: String): Boolean =
-+    sName.startsWith("Local") && sText.contains("CompositionLocalOf")
++    sName.startsWith("Local") && sText.contains("compositionLocalOf", ignoreCase = true)
 +
 +private fun hasPrefix(sName: String, sPrefix: String): Boolean =
 +    sName.length > sPrefix.length && sName.startsWith(sPrefix) &&
