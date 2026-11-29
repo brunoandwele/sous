@@ -19,11 +19,11 @@ Nada declarado antes desta governança; nada a comparar.
 | Onde cada tipo de classe mora | nada a medir | sufixo determina o pacote **[I]** | sem decisão | não |
 | API pública e visibilidade | 1 declaração pública | modo de API explícita **[O]** | sem decisão | não |
 | Injeção de dependência | nenhuma | construtor **[O]**, manual em projeto simples | Manual: construtor + container em `:app` | K5 |
-| Concorrência e fluxo | nenhuma | coroutines e Flow **[O]** | sem decisão | não |
+| Concorrência e fluxo | nenhuma | coroutines e Flow **[O]** | Coroutines; estado de tela em `StateFlow`, numa classe simples criada pelo `AppContainer`, sem `ViewModel` (2026-11-29) | não |
 | Tratamento de erro | 0 throw/catch/Result | um estilo por camada **[I]** | Gateways capturam na borda e devolvem tipo selado de `core.domain` | K6 |
 | Padrões de design em uso | nenhum | não impor **[E]** | — | não |
 | Convenções de nome | 1 teste snake_case (template) | ferramenta, não texto **[O]** | Notação húngara (2026-11-29), tabela em `docs/convencoes/notacao-hungara.md`; nomes de teste sem decisão | ainda não (regra Konsist possível; zona vermelha, liga o dono) |
-| Toolkit de UI | template em Compose | — | Compose + Navigation 3 (2026-11-29); medir a primeira tela no release, no tablet | não |
+| Toolkit de UI | template em Compose | — | Compose + Navigation 3 (2026-11-29); paisagem fixa; cada tela num `:feature:*`, com a chave do Navigation 3 na própria feature e o `entryProvider` em `:app`; medir no release, no tablet | não |
 | Integrações externas | nenhuma | só o adaptador importa o SDK **[L]** | lista de SDKs confirmada em 2026-11-29 | K4 (desligada; ligar é editar `konsistTest/`, zona vermelha) |
 | Logs | 1 import de `android.util.Log` (template) | — | Só `core.telemetry` loga; release sem Logcat | K7 |
 
@@ -58,4 +58,4 @@ Nenhuma: projeto novo. O template atual (`MainActivity` em `br.com.andwele.sous`
 - O risco do minSdk já aconteceu: Compose 1.13 e material3 1.5 (BOM 2026.11.01) exigem API 24. O projeto fica
   no BOM 2026.09.00 (Compose 1.12.1), e o Navigation 3 1.2.2 cabe nele. O merge de manifest do AGP barra
   qualquer dependência com minSdk acima de 23, e o Dependabot ignora o BOM a partir de 2026.11.
-- Concorrência, nomes de teste e onde mora cada tipo de classe: sem decisão, sem regra.
+- Nomes de teste e onde mora cada tipo de classe: sem decisão, sem regra.
