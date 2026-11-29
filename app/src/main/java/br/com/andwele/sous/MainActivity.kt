@@ -14,6 +14,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +31,8 @@ import br.com.andwele.sous.core.ui.sousPop
 import br.com.andwele.sous.core.ui.sousPush
 import br.com.andwele.sous.feature.home.HomeKey
 import br.com.andwele.sous.feature.home.HomeScreen
+import br.com.andwele.sous.feature.recipes.RecipeKey
+import br.com.andwele.sous.feature.recipes.RecipeScreen
 import br.com.andwele.sous.feature.settings.SettingsKey
 import br.com.andwele.sous.feature.settings.SettingsScreen
 
@@ -82,6 +85,12 @@ private fun SousNavDisplay(cContainer: AppContainer) {
             cMicPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
+    // A recipe sent by voice brings its screen forward, wherever the cook is.
+    LaunchedEffect(cContainer) {
+        cContainer.cRecipeState.flOpenRequests.collect {
+            if (lsBackStack.last() != RecipeKey) lsBackStack.add(RecipeKey)
+        }
+    }
     val blAnimate = SousTheme.blAnimationsEnabled
     NavDisplay(
         backStack = lsBackStack,
@@ -97,6 +106,13 @@ private fun SousNavDisplay(cContainer: AppContainer) {
                     cVoice = cContainer.cVoice,
                     fnOnTalk = fnOnTalk,
                     fnOnOpenSettings = { lsBackStack.add(SettingsKey) },
+                )
+            }
+            entry<RecipeKey> {
+                RecipeScreen(
+                    cState = cContainer.cRecipeState,
+                    fnStartTimer = { lDurationMs, sLabel -> cContainer.cTimersState.start(lDurationMs, sLabel) },
+                    fnOnBack = { lsBackStack.popUnlessRoot() },
                 )
             }
             entry<SettingsKey> {

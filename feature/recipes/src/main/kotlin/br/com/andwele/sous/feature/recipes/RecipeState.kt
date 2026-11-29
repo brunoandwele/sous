@@ -1,8 +1,12 @@
 package br.com.andwele.sous.feature.recipes
 
 import br.com.andwele.sous.core.domain.recipe.Recipe
+import br.com.andwele.sous.core.domain.recipe.RecipeDisplay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.util.Locale
@@ -18,18 +22,27 @@ data class RecipeUiState(val tRecipe: Recipe? = null, val iCurrentStep: Int = 0,
  * The recipe on screen, shared by touch and voice: "próximo" from the model and a tap on a step move the same
  * state. One instance lives in the app container, so the recipe survives leaving and reopening the screen.
  */
-class RecipeState {
+class RecipeState : RecipeDisplay {
     private val flMutable = MutableStateFlow(RecipeUiState())
     val flUiState: StateFlow<RecipeUiState> = flMutable.asStateFlow()
 
-    fun show(tRecipe: Recipe) {
+    private val flOpenRequestsMutable = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Emits when a recipe is shown, so :app brings the recipe screen to the front. */
+    val flOpenRequests: SharedFlow<Unit> = flOpenRequestsMutable.asSharedFlow()
+
+    override val tShown: Recipe? get() = flMutable.value.tRecipe
+
+    override val iCurrentStep: Int get() = flMutable.value.iCurrentStep
+
+    override fun show(tRecipe: Recipe) {
         flMutable.value = RecipeUiState(tRecipe = tRecipe, iCurrentStep = 0, iServings = tRecipe.iServings.coerceAtLeast(1))
+        flOpenRequestsMutable.tryEmit(Unit)
     }
 
-    /** False when there is no next step, so the voice can say the recipe is done. */
-    fun next(): Boolean = moveTo(flMutable.value.iCurrentStep + 1)
+    override fun next(): Boolean = moveTo(flMutable.value.iCurrentStep + 1)
 
-    fun previous(): Boolean = moveTo(flMutable.value.iCurrentStep - 1)
+    override fun previous(): Boolean = moveTo(flMutable.value.iCurrentStep - 1)
 
     fun moveTo(iStep: Int): Boolean {
         val iLast = flMutable.value.tRecipe?.lsSteps?.lastIndex ?: return false
@@ -38,7 +51,7 @@ class RecipeState {
         return true
     }
 
-    fun setServings(iServings: Int) {
+    override fun setServings(iServings: Int) {
         flMutable.update { tState ->
             if (tState.tRecipe == null) tState else tState.copy(iServings = iServings.coerceIn(1, MAX_SERVINGS))
         }
