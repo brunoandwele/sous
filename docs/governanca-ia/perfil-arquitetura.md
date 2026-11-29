@@ -28,7 +28,7 @@ Nada declarado antes desta governança; nada a comparar.
 | Logs | 1 import de `android.util.Log` (template) | — | Só `core.telemetry` loga; release sem Logcat | K7 |
 
 ## 4. Regras geradas
-Código: `konsistTest/` (Konsist 0.17.3, JUnit 6), roda em `./gradlew check` e no hook de fim de tarefa
+Código: `konsistTest/` (Konsist 0.18.1, JUnit 6), roda em `./gradlew check` e no hook de fim de tarefa
 (~3 s com o build aquecido). Prova em 2026-11-29: arquivos sintéticos em `app/src/main` e módulos temporários
 `:feature:a` e `:gateway:x`; cada regra ativa falhou com a mensagem abaixo e voltou a passar ao desfazer.
 
@@ -45,8 +45,7 @@ Código: `konsistTest/` (Konsist 0.17.3, JUnit 6), roda em `./gradlew check` e n
 
 Nomes que o código futuro precisa seguir para as regras valerem: pacotes `br.com.andwele.sous.core.domain`,
 `.core.ui`, `.core.telemetry`, `.feature.<nome>`, `.gateway.<nome>`; tipo selado `Outcome` (F1/F2).
-Atualização planejada: Konsist 0.18.x junto com a subida do Kotlin para 2.4 (a 0.18 usa metadados do
-Kotlin 2.4, ilegíveis pelo compilador 2.2).
+Konsist 0.18.1 e Kotlin 2.4.21 desde o F1 (a 0.18 usa metadados do Kotlin 2.4).
 
 ## 5. Dívida registrada
 Nenhuma: projeto novo. O template atual (`MainActivity` em `br.com.andwele.sous`) fica no pacote raiz de
@@ -55,6 +54,8 @@ Nenhuma: projeto novo. O template atual (`MainActivity` em `br.com.andwele.sous`
 ## 6. Perguntas em aberto
 - Ligar K4 (lista confirmada): retirar o `@Disabled` em `konsistTest/`, que é zona vermelha.
 - Compose foi escolhido sabendo que o projeto irmão mediu Compose 2,6× maior em APK e 20–70 % mais CPU numa
-  TV mais rápida que este tablet. Compose e Navigation 3 exigem minSdk 23, exatamente o do tablet: se o
-  AndroidX subir o mínimo, o app fica na última versão compatível.
+  TV mais rápida que este tablet.
+- O risco do minSdk já aconteceu: Compose 1.13 e material3 1.5 (BOM 2026.11.01) exigem API 24. O projeto fica
+  no BOM 2026.09.00 (Compose 1.12.1), e o Navigation 3 1.2.2 cabe nele. O merge de manifest do AGP barra
+  qualquer dependência com minSdk acima de 23, e o Dependabot ignora o BOM a partir de 2026.11.
 - Concorrência, nomes de teste e onde mora cada tipo de classe: sem decisão, sem regra.

@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      kotlin:
+        patterns: ["org.jetbrains.kotlin*", "com.lemonappdev:konsist"]
+      androidx:
+        patterns: ["androidx.*"]
+    ignore:
+      # Compose 1.13+ requires minSdk 24; the target tablet is API 23 (see gradle/libs.versions.toml).
+      - dependency-name: "androidx.compose:compose-bom"
+        versions: [">= 2026.11.0"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
