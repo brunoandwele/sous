@@ -120,14 +120,14 @@ class RecipeVoiceTools(
 /** Null when the model left out the title or every step: a screen without steps helps nobody. */
 internal fun recipeOf(mpArgs: Map<String, Any?>): Recipe? {
     val sTitle = (mpArgs[ARG_TITLE] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    val lsSteps = (mpArgs[ARG_STEPS] as? List<*>).orEmpty().mapNotNull { oStep ->
-        val mpStep = oStep as? Map<*, *> ?: return@mapNotNull null
+    val lsSteps = (mpArgs[ARG_STEPS] as? List<*>).orEmpty().mapNotNull { cStep ->
+        val mpStep = cStep as? Map<*, *> ?: return@mapNotNull null
         val sText = (mpStep[ARG_TEXT] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
         RecipeStep(sText = sText, iMinutes = mpStep[ARG_MINUTES].asInt()?.takeIf { it > 0 })
     }
     if (lsSteps.isEmpty()) return null
-    val lsIngredients = (mpArgs[ARG_INGREDIENTS] as? List<*>).orEmpty().mapNotNull { oItem ->
-        val mpItem = oItem as? Map<*, *> ?: return@mapNotNull null
+    val lsIngredients = (mpArgs[ARG_INGREDIENTS] as? List<*>).orEmpty().mapNotNull { cItem ->
+        val mpItem = cItem as? Map<*, *> ?: return@mapNotNull null
         val sName = (mpItem[ARG_NAME] as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
         Ingredient(sName = sName, sAmount = (mpItem[ARG_AMOUNT] as? String)?.trim().orEmpty())
     }
