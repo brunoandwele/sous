@@ -21,7 +21,8 @@ manual, resultado selado nos gateways, logs só em `core.telemetry`). Sem decis�
 teste, onde mora cada tipo de classe, toolkit de UI.
 
 ## Regras de arquitetura
-Entram no PR 3/3 (Konsist), cada uma provada com violação sintética.
+PR 3/3: G1, K1–K3, K5–K7 ativas e provadas com violação sintética em 2026-11-29; K4 desligada (PROPOSTA).
+Detalhes e mensagens em `perfil-arquitetura.md`, seção 4.
 
 ## Checklist mínimo
 | Item | Antes | Depois | Evidência |
