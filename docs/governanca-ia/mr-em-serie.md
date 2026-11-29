@@ -40,13 +40,17 @@ Plano de série é zona amarela: sem aprovação de uma pessoa, nenhum código.
 
 ## Ramos e ordem de merge (GitHub)
 - **Empilhado:** o PR 1 aponta para `main`; o PR *n* aponta para o ramo do PR *n−1*. Faça o merge de baixo
-  para cima (squash). Com "apagar branch após o merge" ligado, o GitHub reaponta o PR seguinte para `main`.
-  Depois, no ramo do PR seguinte: `git fetch && git merge origin/main && git push` (push normal, sem force:
-  o agente não tem permissão de force push). O merge sai limpo porque o squash tem o mesmo conteúdo, a `main`
-  continua linear porque o PR seguinte também entra por squash, e o push dispara o CI contra a base nova.
+  para cima com **"Create a merge commit"**, nunca squash: o merge commit leva para a `main` os mesmos commits
+  do ramo, então o PR seguinte, que o GitHub reaponta para `main` quando o ramo de baixo é apagado, não tem
+  conflito nem precisa de rebase.
+  Com squash, a `main` recebe um commit novo com o mesmo conteúdo, e o PR seguinte conflita onde mexe nas
+  mesmas linhas do de baixo (aconteceu em todos os PRs da fundação, #6 a #10).
+- **Isolado:** PR que nasce da `main` e não tem ninguém em cima. Squash, quando os commits do ramo não
+  merecem ficar no histórico; senão, merge commit.
 - **Sequencial:** abra o MR *n+1* só depois do merge do *n*. Mais lento, sem retrabalho de rebase.
-- Padrão: empilhe até 3 MRs abertos ao mesmo tempo; o resto espera. Mudou um MR de baixo depois da
-  revisão? Rebase dos de cima (`git rebase --onto`), rodando os testes de cada um.
+- Padrão: até 6 MRs abertos ao mesmo tempo, cada um dentro do próprio teto (400 linhas e 15 arquivos), ou
+  seja, no máximo cerca de 2400 linhas em revisão. O resto espera. Mudou um MR de baixo depois da revisão?
+  Rebase dos de cima (`git rebase --update-refs --onto`), rodando os testes de cada um.
 
 ## Para quem revisa
 - Revise na ordem, um MR por vez. Cada um deve ser entendido com a própria descrição e o diff.
