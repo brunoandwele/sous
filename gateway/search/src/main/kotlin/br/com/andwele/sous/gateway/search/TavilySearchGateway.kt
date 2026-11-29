@@ -7,21 +7,15 @@ import br.com.andwele.sous.core.domain.search.SearchResult
 import br.com.andwele.sous.core.domain.secret.SecretGateway
 import br.com.andwele.sous.core.domain.secret.SecretName
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import okhttp3.Call
-import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 
 /**
  * Tavily web search. The key is typed on the tablet and read from [cSecrets] on every call, so a key saved
@@ -65,25 +59,6 @@ class TavilySearchGateway(
             Outcome.Failure(FailureReason.UNKNOWN)
         }
     }
-}
-
-/**
- * Waits for the response without blocking a thread, and cancels the HTTP call when the caller is cancelled: a tap
- * on the orb ends the session at once instead of after the network gives up.
- */
-private suspend fun Call.await(): Response = suspendCancellableCoroutine { cContinuation ->
-    cContinuation.invokeOnCancellation { cancel() }
-    enqueue(
-        object : Callback {
-            override fun onResponse(call: Call, response: Response) {
-                cContinuation.resume(response) { _, cUnread, _ -> cUnread.close() }
-            }
-
-            override fun onFailure(call: Call, e: IOException) {
-                cContinuation.resumeWithException(e)
-            }
-        },
-    )
 }
 
 /**

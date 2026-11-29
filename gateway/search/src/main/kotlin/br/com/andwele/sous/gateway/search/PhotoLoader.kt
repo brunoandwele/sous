@@ -27,7 +27,7 @@ class PhotoLoader(
     suspend fun load(sUrl: String, iMaxSide: Int = MAX_SIDE_PX): Outcome<Bitmap> = withContext(Dispatchers.IO) {
         val cRequest = Request.Builder().url(sUrl).build()
         try {
-            val baPhoto = cClient.newCall(cRequest).execute().use { cResponse ->
+            val baPhoto = cClient.newCall(cRequest).await().use { cResponse ->
                 val lLength = cResponse.body.contentLength()
                 if (!cResponse.isSuccessful || lLength > MAX_DOWNLOAD_BYTES) {
                     return@withContext Outcome.Failure(FailureReason.UNAVAILABLE)
