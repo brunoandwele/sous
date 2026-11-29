@@ -82,6 +82,29 @@ class TimersStateTest {
     }
 
     @Test
+    fun signalsTheAlarmWithoutAnyScreenAndOnlyWhenSomethingEnds() {
+        runTest {
+            val cState = timersState()
+            val lsSignals = mutableListOf<Boolean>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                cState.flAnyDone.collect { blAnyDone -> lsSignals += blAnyDone }
+            }
+
+            cState.start(lDurationMs = 2_000)
+            cState.start(lDurationMs = 60_000)
+            advanceTimeBy(2_001)
+            assertEquals(listOf(false, true), lsSignals)
+
+            cState.clearDone()
+            runCurrent()
+            assertEquals(listOf(false, true, false), lsSignals)
+
+            advanceTimeBy(58_000)
+            assertEquals(listOf(false, true, false, true), lsSignals)
+        }
+    }
+
+    @Test
     fun formatsMinutesAndHours() {
         assertEquals("0:00", formatRemaining(0))
         assertEquals("4:59", formatRemaining(299))
