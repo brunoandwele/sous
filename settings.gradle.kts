@@ -36,5 +36,6 @@ include(":gateway:mic")
 include(":gateway:speaker")
 include(":gateway:weather")
 include(":gateway:search")
+include(":gateway:radio")
 // Architecture rules (docs/governanca-ia/perfil-arquitetura.md); run by `./gradlew check`.
 include(":konsistTest")
