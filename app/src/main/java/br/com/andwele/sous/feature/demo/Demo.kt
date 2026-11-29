@@ -1,5 +1,7 @@
 package br.com.andwele.sous.feature.demo
 
-import br.com.andwele.sous.gateway.music.MusicPlayer
+object DemoContainer
 
-class Demo
+fun demo() {
+    println("leaks to Logcat in release")
+}
