@@ -55,7 +55,7 @@ Nenhuma: projeto novo. O template atual (`MainActivity` em `br.com.andwele.sous`
 - Ligar K4 (lista confirmada): retirar o `@Disabled` em `konsistTest/`, que é zona vermelha.
 - Compose foi escolhido sabendo que o projeto irmão mediu Compose 2,6× maior em APK e 20–70 % mais CPU numa
   TV mais rápida que este tablet.
-- O risco do minSdk já aconteceu: Compose 1.13 e material3 1.5 (BOM 2026.11.01) exigem API 24. O projeto fica
-  no BOM 2026.09.00 (Compose 1.12.1), e o Navigation 3 1.2.2 cabe nele. O merge de manifest do AGP barra
-  qualquer dependência com minSdk acima de 23, e o Dependabot ignora o BOM a partir de 2026.11.
+- O risco do minSdk já aconteceu duas vezes: Compose 1.13 e material3 1.5 (BOM 2026.11.01) e Navigation 3 1.2
+  exigem API 24. O projeto fica no BOM 2026.09.00 (Compose 1.12.1) e no Navigation 3 1.1.1. O merge de manifest
+  do AGP barra qualquer dependência com minSdk acima de 23, e o Dependabot ignora as duas a partir dessas versões.
 - Concorrência, nomes de teste e onde mora cada tipo de classe: sem decisão, sem regra.
