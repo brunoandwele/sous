@@ -16,6 +16,7 @@ import br.com.andwele.sous.core.domain.voice.SpeakerGateway
 import br.com.andwele.sous.core.ui.VoiceState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
@@ -49,6 +50,7 @@ class VoiceController(
     private val cLogger: Logger,
     private val tSetup: LiveSetup = LiveSetup(sSystemPrompt = SYSTEM_PROMPT, lsTools = emptyList()),
     private val lListenTimeoutMs: Long = LISTEN_TIMEOUT_MS,
+    private val fnNowMs: () -> Long = System::currentTimeMillis,
 ) {
     private val flState = MutableStateFlow(VoiceUiState(enVoice = VoiceState.IDLE, enNotice = null))
     val flUiState: StateFlow<VoiceUiState> = flState.asStateFlow()
@@ -64,12 +66,19 @@ class VoiceController(
 
     // After a tap cuts Sous off, the rest of that reply still arrives: drop it until the turn ends.
     private var blDropping = false
+    private var lMicOpensAtMs = 0L
 
     /** The orb: idle starts, speaking interrupts, anything else ends the conversation. */
     fun onTalk() {
         cScope.launch(cDispatcher) {
             when (flState.value.enVoice) {
-                VoiceState.IDLE -> cSessionJob = cScope.launch(cDispatcher) { runSession() }
+                VoiceState.IDLE -> {
+                    // Shown before the launch, so a second tap already sees a session to end. Undispatched, so the
+                    // session is inside its try before anyone can cancel it: a job cancelled before it starts
+                    // never runs its finally and would leave the orb in THINKING.
+                    show(VoiceState.THINKING)
+                    cSessionJob = cScope.launch(cDispatcher, start = CoroutineStart.UNDISPATCHED) { runSession() }
+                }
                 VoiceState.SPEAKING -> {
                     blDropping = true
                     stopPlayback()
@@ -86,15 +95,21 @@ class VoiceController(
     }
 
     private suspend fun runSession() {
-        show(VoiceState.THINKING)
-        val sKey = (cSecrets.read(SecretName.GEMINI_API_KEY) as? Outcome.Success)?.cValue
-            ?: return finish(VoiceNotice.NO_KEY)
-        val cSession = when (val cOpened = cLive.open(sKey, tSetup)) {
-            is Outcome.Success -> cOpened.cValue
-            is Outcome.Failure -> return finish(noticeFor(cOpened.enReason))
-        }
         var enNotice: VoiceNotice? = null
+        var cSession: LiveSession? = null
+        // One finally for the whole session: a cancel at any point, even while the key is read, ends in IDLE.
         try {
+            val sKey = (cSecrets.read(SecretName.GEMINI_API_KEY) as? Outcome.Success)?.cValue
+            if (sKey == null) {
+                enNotice = VoiceNotice.NO_KEY
+                return
+            }
+            val cOpened = cLive.open(sKey, tSetup)
+            if (cOpened is Outcome.Failure) {
+                enNotice = noticeFor(cOpened.enReason)
+                return
+            }
+            val cOpen = (cOpened as Outcome.Success).cValue.also { cSession = it }
             if (cSpeaker.open() is Outcome.Failure) {
                 enNotice = VoiceNotice.UNAVAILABLE
                 return
@@ -102,19 +117,19 @@ class VoiceController(
             coroutineScope {
                 val cChannel = Channel<ByteArray>(Channel.UNLIMITED).also { cPlayback = it }
                 launch { play(cChannel) }
-                cSession.flEvents.takeWhile { cEvent ->
+                cOpen.flEvents.takeWhile { cEvent ->
                     if (cEvent is LiveEvent.Ended) {
                         enNotice = cEvent.enReason?.let(::noticeFor)
                         cLogger.info("voice") { "event=live_ended reason=${cEvent.enReason} code=${cEvent.iCode}" }
                     } else {
-                        handle(cEvent, cSession)
+                        handle(cEvent, cOpen)
                     }
                     cEvent !is LiveEvent.Ended
                 }.collect {}
                 coroutineContext[Job]?.cancelChildren()
             }
         } finally {
-            cSession.close()
+            cSession?.close()
             cSpeaker.close()
             cTimeout?.cancel()
             cPlayback = null
@@ -153,7 +168,9 @@ class VoiceController(
     private suspend fun stream(cSession: LiveSession) {
         cMic.capture().collect { cEvent ->
             when (cEvent) {
-                is MicEvent.Frame -> if (flState.value.enVoice == VoiceState.LISTENING) cSession.sendAudio(cEvent.baPcm)
+                is MicEvent.Frame -> if (flState.value.enVoice == VoiceState.LISTENING && fnNowMs() >= lMicOpensAtMs) {
+                    cSession.sendAudio(cEvent.baPcm)
+                }
                 is MicEvent.Failed -> {
                     flState.value = flState.value.copy(enNotice = VoiceNotice.NO_MIC)
                     cSession.close()
@@ -182,6 +199,9 @@ class VoiceController(
 
     private fun listen() {
         if (flState.value.enVoice == VoiceState.LISTENING) return
+        // The last write returns when queued, not heard: the speaker buffer is still playing, and the speaker is
+        // not the echo canceller's reference. Skip the mic until that tail has played.
+        if (flState.value.enVoice == VoiceState.SPEAKING) lMicOpensAtMs = fnNowMs() + ECHO_TAIL_MS
         show(VoiceState.LISTENING)
         cTimeout?.cancel()
         cTimeout = cScope.launch(cDispatcher) {
@@ -205,6 +225,9 @@ private fun noticeFor(enReason: FailureReason): VoiceNotice = when (enReason) {
 }
 
 private const val LISTEN_TIMEOUT_MS = 15_000L
+
+/** The speaker's 200 ms buffer plus one 100 ms mic frame recorded while it played. */
+private const val ECHO_TAIL_MS = 300L
 
 /** Not a secret: it ships in the public repository like any other string of the app. */
 private const val SYSTEM_PROMPT =

@@ -33,19 +33,24 @@ import org.junit.Test
 class VoiceControllerTest {
     private val cSession = FakeSession()
     private val cSpeaker = FakeSpeaker()
+    private var iOpened = 0
 
-    private fun TestScope.controller(sKey: String? = "k") = VoiceController(
+    private fun TestScope.controller(sKey: String? = "k", lReadMs: Long = 0) = VoiceController(
         cScope = backgroundScope,
         cDispatcher = StandardTestDispatcher(testScheduler),
-        cSecrets = FakeSecrets(sKey),
+        cSecrets = FakeSecrets(sKey = sKey, lReadMs = lReadMs),
         cMic = FakeMic(),
         cLive = object : LiveGateway {
-            override fun open(sApiKey: String, tSetup: LiveSetup): Outcome<LiveSession> = Outcome.Success(cSession)
+            override fun open(sApiKey: String, tSetup: LiveSetup): Outcome<LiveSession> {
+                iOpened++
+                return Outcome.Success(cSession)
+            }
         },
         cSpeaker = cSpeaker,
         cLogger = SilentLogger,
         tSetup = LiveSetup(sSystemPrompt = "", lsTools = emptyList()),
         lListenTimeoutMs = 15_000,
+        fnNowMs = { testScheduler.currentTime },
     )
 
     @Test
@@ -56,6 +61,21 @@ class VoiceControllerTest {
         runCurrent()
 
         assertEquals(VoiceUiState(VoiceState.IDLE, VoiceNotice.NO_KEY), cVoice.flUiState.value)
+    }
+
+    @Test
+    fun aDoubleTapWhileTheKeyIsReadLeavesTheOrbUsable() = runTest {
+        val cVoice = controller(lReadMs = 50)
+
+        cVoice.onTalk()
+        cVoice.onTalk()
+        advanceTimeBy(100)
+
+        assertEquals(VoiceUiState(VoiceState.IDLE, null), cVoice.flUiState.value)
+        assertTrue(iOpened <= 1)
+        cVoice.onTalk()
+        advanceTimeBy(100)
+        assertEquals(VoiceState.THINKING, cVoice.flUiState.value.enVoice)
     }
 
     @Test
@@ -83,6 +103,12 @@ class VoiceControllerTest {
         advanceTimeBy(100)
         assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
         assertEquals(2, cSpeaker.iWritten)
+
+        // The last 300 ms of the reply are still in the speaker and the room: the mic waits for them.
+        advanceTimeBy(250)
+        assertEquals(iSentWhileListening, cSession.iAudioSent)
+        advanceTimeBy(100)
+        assertEquals(iSentWhileListening + 1, cSession.iAudioSent)
     }
 
     @Test
@@ -211,8 +237,13 @@ private class FakeMic : MicGateway {
     }
 }
 
-private class FakeSecrets(private val sKey: String?) : SecretGateway {
-    override suspend fun read(enName: SecretName): Outcome<String?> = Outcome.Success(sKey)
+/** [lReadMs] stands in for the keystore, which takes hundreds of milliseconds on the tablet. */
+private class FakeSecrets(private val sKey: String?, private val lReadMs: Long) : SecretGateway {
+    override suspend fun read(enName: SecretName): Outcome<String?> {
+        delay(lReadMs)
+        return Outcome.Success(sKey)
+    }
+
     override suspend fun write(enName: SecretName, sValue: String): Outcome<Unit> = Outcome.Success(Unit)
     override suspend fun clear(enName: SecretName): Outcome<Unit> = Outcome.Success(Unit)
 }
