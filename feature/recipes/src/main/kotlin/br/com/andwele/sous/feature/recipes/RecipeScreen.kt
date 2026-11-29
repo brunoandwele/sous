@@ -38,7 +38,9 @@ import br.com.andwele.sous.core.ui.SousPill
 import br.com.andwele.sous.core.ui.SousShape
 import br.com.andwele.sous.core.ui.SousSpacing
 import br.com.andwele.sous.core.ui.SousTheme
+import br.com.andwele.sous.core.ui.sharedRecipeKey
 import br.com.andwele.sous.core.ui.sousClickable
+import br.com.andwele.sous.core.ui.sousSharedBounds
 
 /** Navigation 3 key of this screen; only :app maps keys to screens. */
 data object RecipeKey
@@ -82,6 +84,7 @@ internal fun RecipeContent(
     Row(
         modifier = modifier
             .fillMaxSize()
+            .sousSharedBounds(sharedRecipeKey(tUi.tRecipe?.sTitle.orEmpty()))
             .background(cColors.cBackground)
             .systemBarsPadding()
             .padding(horizontal = SousSpacing.SCREEN_X, vertical = SousSpacing.SCREEN_Y),
