@@ -1,6 +1,7 @@
 package br.com.andwele.sous.feature.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -19,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -38,7 +40,12 @@ import br.com.andwele.sous.core.ui.VoiceState
 data object HomeKey
 
 @Composable
-fun HomeScreen(cState: HomeState, cTimers: TimersState, modifier: Modifier = Modifier) {
+fun HomeScreen(
+    cState: HomeState,
+    cTimers: TimersState,
+    fnOnOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val tUiState by cState.flUiState.collectAsState()
     val tTimers by cTimers.flUiState.collectAsState()
     HomeContent(
@@ -47,6 +54,7 @@ fun HomeScreen(cState: HomeState, cTimers: TimersState, modifier: Modifier = Mod
         fnOnStartTimer = { lDurationMs -> cTimers.start(lDurationMs) },
         fnOnCancelTimer = cTimers::cancel,
         fnOnDismissDone = cTimers::clearDone,
+        fnOnOpenSettings = fnOnOpenSettings,
         modifier = modifier,
     )
 }
@@ -62,6 +70,7 @@ internal fun HomeContent(
     fnOnStartTimer: (Long) -> Unit,
     fnOnCancelTimer: (TimerId) -> Unit,
     fnOnDismissDone: () -> Unit,
+    fnOnOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cColors = SousTheme.cColors
@@ -78,7 +87,7 @@ internal fun HomeContent(
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Wordmark()
+            Wordmark(fnOnLongPress = fnOnOpenSettings)
             ClockStage(tUiState)
             VoiceDock(tUiState.enVoice)
         }
@@ -104,8 +113,9 @@ internal fun HomeContent(
     }
 }
 
+/** A long press opens the settings: hidden from a passing tap, reachable for whoever set the hub up. */
 @Composable
-private fun Wordmark() {
+private fun Wordmark(fnOnLongPress: () -> Unit) {
     val cColors = SousTheme.cColors
     BasicText(
         text = buildAnnotatedString {
@@ -113,6 +123,7 @@ private fun Wordmark() {
             withStyle(SpanStyle(color = cColors.cAccent)) { append(".") }
         },
         style = SousTheme.cTypography.cTitle.copy(fontWeight = FontWeight.SemiBold),
+        modifier = Modifier.pointerInput(fnOnLongPress) { detectTapGestures(onLongPress = { fnOnLongPress() }) },
     )
 }
 
@@ -196,6 +207,7 @@ private fun HomeContentPreview() {
             fnOnStartTimer = {},
             fnOnCancelTimer = {},
             fnOnDismissDone = {},
+            fnOnOpenSettings = {},
         )
     }
 }

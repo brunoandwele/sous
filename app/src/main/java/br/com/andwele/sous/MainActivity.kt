@@ -18,6 +18,8 @@ import br.com.andwele.sous.core.domain.telemetry.trace
 import br.com.andwele.sous.core.ui.SousTheme
 import br.com.andwele.sous.feature.home.HomeKey
 import br.com.andwele.sous.feature.home.HomeScreen
+import br.com.andwele.sous.feature.settings.SettingsKey
+import br.com.andwele.sous.feature.settings.SettingsScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,7 +61,16 @@ private fun SousNavDisplay(cContainer: AppContainer) {
         backStack = lsBackStack,
         onBack = { lsBackStack.removeLastOrNull() },
         entryProvider = entryProvider {
-            entry<HomeKey> { HomeScreen(cState = cContainer.cHomeState, cTimers = cContainer.cTimersState) }
+            entry<HomeKey> {
+                HomeScreen(
+                    cState = cContainer.cHomeState,
+                    cTimers = cContainer.cTimersState,
+                    fnOnOpenSettings = { lsBackStack.add(SettingsKey) },
+                )
+            }
+            entry<SettingsKey> {
+                SettingsScreen(cState = cContainer.cSettingsState, fnOnBack = { lsBackStack.removeLastOrNull() })
+            }
         },
     )
 }

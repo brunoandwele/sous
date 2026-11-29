@@ -111,6 +111,7 @@ dependencies {
     implementation(project(":core:telemetry"))
     implementation(project(":core:ui"))
     implementation(project(":feature:home"))
+    implementation(project(":feature:settings"))
     implementation(project(":gateway:alarm"))
     implementation(project(":gateway:keystore"))
     implementation(libs.kotlinx.coroutines.android)
