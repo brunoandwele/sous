@@ -11,22 +11,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import br.com.andwele.sous.core.domain.telemetry.info
+import br.com.andwele.sous.core.domain.telemetry.trace
 import br.com.andwele.sous.ui.theme.SousTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent {
-            SousTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+        val cContainer = (application as SousApplication).cContainer
+        cContainer.cTracer.trace("MainActivity.onCreate") {
+            enableEdgeToEdge()
+            setContent {
+                SousTheme {
+                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                        Greeting(
+                            name = "Android",
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                    }
                 }
             }
         }
+        cContainer.cLogger.info("app") { "event=activity_created restored=${savedInstanceState != null}" }
     }
 }
 
