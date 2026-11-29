@@ -32,8 +32,10 @@ class CrashJournal(
     fun install() {
         val cPrevious = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { cThread, eCrash ->
-            // A failure to record (full disk, I/O error) must never replace the original crash.
+            // A failure to record (full disk, I/O error) must never replace the original crash: it rides
+            // along as a suppressed exception, so the system's report still shows why the journal is missing.
             runCatching { record(sThreadName = cThread.name, eCrash = eCrash) }
+                .onFailure { eRecord -> eCrash.addSuppressed(eRecord) }
             if (cPrevious != null) cPrevious.uncaughtException(cThread, eCrash) else exitProcess(10)
         }
     }
@@ -50,8 +52,9 @@ class CrashJournal(
 
     fun read(): String = readExisting()
 
+    /** An unreadable journal starts over empty: losing old entries beats losing the crash being recorded. */
     private fun readExisting(): String =
-        runCatching { if (cFile.exists()) cFile.readText() else "" }.getOrDefault("")
+        runCatching { if (cFile.exists()) cFile.readText() else "" }.getOrElse { "" }
 
     /** Drops whole entries from the start until the journal fits; a single oversized entry is cut at the end. */
     private fun trimToNewest(sJournal: String): String {

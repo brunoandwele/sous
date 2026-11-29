@@ -83,4 +83,19 @@ class CrashJournalTest {
         assertSame(eCrash, eForwarded)
         assertTrue(cJournal.read().contains("java.lang.IllegalStateException"))
     }
+
+    @Test
+    fun recordingFailureStillForwardsTheCrashWithTheFailureAttached() {
+        var eForwarded: Throwable? = null
+        Thread.setDefaultUncaughtExceptionHandler { _, eCrash -> eForwarded = eCrash }
+        // The journal's parent is a regular file, so the temp file cannot be created.
+        val cBlocker = cTemp.newFile("not-a-directory")
+        CrashJournal(cFile = cBlocker.resolve("crash-journal.txt"), sVersion = "1.0 (1)").install()
+        val eCrash = IllegalStateException()
+
+        Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), eCrash)
+
+        assertSame(eCrash, eForwarded)
+        assertEquals(1, eCrash.suppressed.size)
+    }
 }
