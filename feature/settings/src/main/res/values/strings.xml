@@ -1,0 +1,14 @@
+<resources>
+    <string name="settings_title">Configuração</string>
+    <string name="settings_back">Voltar</string>
+    <string name="settings_key_label">Chave do Gemini</string>
+    <string name="settings_key_loading">Lendo…</string>
+    <string name="settings_key_missing">Nenhuma chave salva</string>
+    <string name="settings_key_saved">Chave salva, termina em %1$s</string>
+    <string name="settings_key_invalid">Isso não parece uma chave do Gemini. Ela começa com AIza e tem 39 caracteres.</string>
+    <string name="settings_key_unavailable">O cofre do aparelho não respondeu. Tente de novo.</string>
+    <string name="settings_key_hint">Crie a chave em aistudio.google.com com a sua conta, restrita à Gemini API. Ela fica cifrada só neste tablet.</string>
+    <string name="settings_key_placeholder">Cole ou digite a chave</string>
+    <string name="settings_key_save">Salvar</string>
+    <string name="settings_key_clear">Apagar chave</string>
+</resources>

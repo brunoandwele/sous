@@ -16,6 +16,7 @@ import br.com.andwele.sous.core.telemetry.CrashJournal
 import br.com.andwele.sous.core.telemetry.LogcatLogger
 import br.com.andwele.sous.feature.home.HomeState
 import br.com.andwele.sous.feature.home.TimersState
+import br.com.andwele.sous.feature.settings.SettingsState
 import br.com.andwele.sous.gateway.alarm.MediaPlayerAlarmGateway
 import br.com.andwele.sous.gateway.keystore.KeystoreSecretGateway
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +61,8 @@ class AppContainer(
 
     // noBackupFilesDir: the ciphertext only opens with this device's keystore, so it must never reach a backup.
     val cSecrets: SecretGateway by lazy { KeystoreSecretGateway(cDir = File(cAppContext.noBackupFilesDir, "secrets")) }
+
+    val cSettingsState by lazy { SettingsState(cScope = cAppScope, cSecrets = cSecrets) }
 
     /**
      * Rings while a finished timer waits for "Pronto", whatever screen is showing. Runs for the whole process;

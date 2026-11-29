@@ -28,6 +28,7 @@ include(":core:domain")
 include(":core:telemetry")
 include(":core:ui")
 include(":feature:home")
+include(":feature:settings")
 include(":gateway:alarm")
 include(":gateway:keystore")
 // Architecture rules (docs/governanca-ia/perfil-arquitetura.md); run by `./gradlew check`.
