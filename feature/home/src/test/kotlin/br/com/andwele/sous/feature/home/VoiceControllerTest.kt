@@ -13,6 +13,7 @@ import br.com.andwele.sous.core.domain.voice.LiveSetup
 import br.com.andwele.sous.core.domain.voice.MicEvent
 import br.com.andwele.sous.core.domain.voice.MicGateway
 import br.com.andwele.sous.core.domain.voice.SpeakerGateway
+import br.com.andwele.sous.core.domain.voice.ToolSpec
 import br.com.andwele.sous.core.ui.VoiceState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -35,7 +36,11 @@ class VoiceControllerTest {
     private val cSpeaker = FakeSpeaker()
     private var iOpened = 0
 
-    private fun TestScope.controller(sKey: String? = "k", lReadMs: Long = 0) = VoiceController(
+    private fun TestScope.controller(
+        sKey: String? = "k",
+        lReadMs: Long = 0,
+        cTools: VoiceTools = NoVoiceTools,
+    ) = VoiceController(
         cScope = backgroundScope,
         cDispatcher = StandardTestDispatcher(testScheduler),
         cSecrets = FakeSecrets(sKey = sKey, lReadMs = lReadMs),
@@ -48,7 +53,8 @@ class VoiceControllerTest {
         },
         cSpeaker = cSpeaker,
         cLogger = SilentLogger,
-        tSetup = LiveSetup(sSystemPrompt = "", lsTools = emptyList()),
+        cTools = cTools,
+        tSetup = LiveSetup(sSystemPrompt = "", lsTools = cTools.lsSpecs),
         lListenTimeoutMs = 15_000,
         fnNowMs = { testScheduler.currentTime },
     )
@@ -158,6 +164,30 @@ class VoiceControllerTest {
     }
 
     @Test
+    fun aToolCallRunsTheToolAndAnswersWithTheSameId() = runTest {
+        val cTools = object : VoiceTools {
+            val lsCalls = mutableListOf<Pair<String, Map<String, Any?>>>()
+            override val lsSpecs = emptyList<ToolSpec>()
+            override suspend fun call(sName: String, mpArgs: Map<String, Any?>): Map<String, Any?> {
+                lsCalls += sName to mpArgs
+                return mapOf("status" to "started")
+            }
+        }
+        val cVoice = controller(cTools = cTools)
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Ready)
+        runCurrent()
+
+        cSession.emit(LiveEvent.ToolCall(sId = "call-7", sName = "start_timer", mpArgs = mapOf("minutes" to 5)))
+        runCurrent()
+
+        assertEquals(listOf("start_timer" to mapOf<String, Any?>("minutes" to 5)), cTools.lsCalls)
+        assertEquals(listOf(Triple("call-7", "start_timer", mapOf<String, Any?>("status" to "started"))), cSession.lsToolResults)
+        assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
+    }
+
+    @Test
     fun aTapWhileListeningEndsTheConversation() = runTest {
         val cVoice = controller()
         cVoice.onTalk()
@@ -178,6 +208,7 @@ private class FakeSession : LiveSession {
     private val cEvents = Channel<LiveEvent>(Channel.UNLIMITED)
     var iAudioSent = 0
     var blClosed = false
+    val lsToolResults = mutableListOf<Triple<String, String, Map<String, Any?>>>()
 
     override val flEvents: Flow<LiveEvent> = cEvents.receiveAsFlow()
 
@@ -190,8 +221,10 @@ private class FakeSession : LiveSession {
         return Outcome.Success(Unit)
     }
 
-    override fun sendToolResult(sId: String, sName: String, mpResult: Map<String, Any?>): Outcome<Unit> =
-        Outcome.Success(Unit)
+    override fun sendToolResult(sId: String, sName: String, mpResult: Map<String, Any?>): Outcome<Unit> {
+        lsToolResults += Triple(sId, sName, mpResult)
+        return Outcome.Success(Unit)
+    }
 
     override fun close(): Outcome<Unit> {
         blClosed = true

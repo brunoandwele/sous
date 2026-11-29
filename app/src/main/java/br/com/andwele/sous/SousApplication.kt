@@ -18,6 +18,7 @@ import br.com.andwele.sous.core.telemetry.AndroidxTracer
 import br.com.andwele.sous.core.telemetry.CrashJournal
 import br.com.andwele.sous.core.telemetry.LogcatLogger
 import br.com.andwele.sous.feature.home.HomeState
+import br.com.andwele.sous.feature.home.KitchenTools
 import br.com.andwele.sous.feature.home.TimersState
 import br.com.andwele.sous.feature.home.VoiceController
 import br.com.andwele.sous.feature.settings.SettingsState
@@ -88,6 +89,7 @@ class AppContainer(
             cLive = cLive,
             cSpeaker = cSpeaker,
             cLogger = cLogger,
+            cTools = KitchenTools(cTimers = cTimersState, cMainDispatcher = Dispatchers.Main.immediate),
         )
     }
 
