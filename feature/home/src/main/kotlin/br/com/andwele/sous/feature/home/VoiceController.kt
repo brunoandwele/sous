@@ -328,8 +328,10 @@ private const val SYSTEM_PROMPT =
         "people it serves and the main ingredients, and ask whether to start. Read one step at a time; when the " +
         "cook says next, continue or done, call next_step and read what it returns, and previous_step to go back. " +
         "When a step has minutes, offer to start its timer. If the cook changes how many will eat, call " +
-        "set_servings. Remember everything said in this conversation, such as the recipe, the step the cook is on " +
-        "and how many people will eat, and use it without asking again.\n" +
+        "set_servings. When the cook likes a recipe, offer to save it with save_recipe. When the cook asks for " +
+        "a recipe by name, first try open_recipe, and only if it is not saved call show_recipe; list_recipes " +
+        "says which ones are saved. Remember everything said in this conversation, such as the recipe, the step " +
+        "the cook is on and how many people will eat, and use it without asking again.\n" +
         "Help with quantities, substitutions, techniques, food safety and doneness. You can search the web, with " +
         "web_search when you have it: do it whenever the answer depends on today or on facts you may not know, such " +
         "as prices, opening hours, news or a specific recipe. First say in a few words that you will look it up, " +
