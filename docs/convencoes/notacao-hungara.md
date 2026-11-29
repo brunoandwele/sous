@@ -42,9 +42,12 @@ com nome explícito.
 - Nomes de classe, interface, função, pacote e parâmetro de tipo genérico (`T`).
 - Constantes (`const val` e `val` de topo imutáveis): `UPPER_SNAKE_CASE`, sem prefixo.
 - Nomes que a plataforma ou a ferramenta exigem: o parâmetro `modifier` de `@Composable` (convenção e lint do
-  Compose), parâmetros de `override` (mantêm o nome do supertipo), `it` e `_`.
+  Compose), chaves `CompositionLocal` (`LocalSousColors`, convenção do Compose), parâmetros de `override`
+  (mantêm o nome do supertipo), `it` e `_`.
 - Campos serializados: a propriedade segue a tabela e o nome externo vai em `@SerialName`.
 
 ## Quem checa
-Por enquanto, a revisão do PR e o agente (via `AGENTS.md`). Uma regra Konsist pode checar propriedades e
-parâmetros pelo tipo declarado; ela mora em `konsistTest/` (zona vermelha), então quem a liga é o dono.
+Por enquanto, a revisão do PR e o agente (via `AGENTS.md`). A regra Konsist N1 está pronta em
+`docs/governanca-ia/propostas/konsist-n1-k4.patch` (com a K4 ligada); como `konsistTest/` é zona vermelha, quem a
+aplica é o dono: `git apply docs/governanca-ia/propostas/konsist-n1-k4.patch`. Ela confere o prefixo pelo tipo
+declarado; com tipo inferido, só exige um prefixo da tabela.

@@ -1,0 +1,139 @@
+diff --git a/konsistTest/src/test/kotlin/br/com/andwele/sous/konsist/ArchitectureTest.kt b/konsistTest/src/test/kotlin/br/com/andwele/sous/konsist/ArchitectureTest.kt
+index 2a2c924..a5b8063 100644
+--- a/konsistTest/src/test/kotlin/br/com/andwele/sous/konsist/ArchitectureTest.kt
++++ b/konsistTest/src/test/kotlin/br/com/andwele/sous/konsist/ArchitectureTest.kt
+@@ -1,7 +1,6 @@
+ package br.com.andwele.sous.konsist
+ 
+ import com.lemonappdev.konsist.api.Konsist
+-import org.junit.jupiter.api.Disabled
+ import org.junit.jupiter.api.Test
+ 
+ /**
+@@ -67,7 +66,6 @@ class ArchitectureTest {
+         )
+     }
+ 
+-    @Disabled("PROPOSTA: the owner has not confirmed the SDK list yet (docs/governanca-ia/perfil-arquitetura.md)")
+     @Test
+     fun `K4 only gateways import external SDKs and raw audio or TTS APIs`() {
+         val sdkPrefixes = listOf(
+diff --git a/konsistTest/src/test/kotlin/br/com/andwele/sous/konsist/HungarianNotationTest.kt b/konsistTest/src/test/kotlin/br/com/andwele/sous/konsist/HungarianNotationTest.kt
+new file mode 100644
+index 0000000..70857d7
+--- /dev/null
++++ b/konsistTest/src/test/kotlin/br/com/andwele/sous/konsist/HungarianNotationTest.kt
+@@ -0,0 +1,113 @@
++package br.com.andwele.sous.konsist
++
++import com.lemonappdev.konsist.api.Konsist
++import com.lemonappdev.konsist.api.declaration.KoFileDeclaration
++import org.junit.jupiter.api.Test
++
++/**
++ * N1: Hungarian notation (owner's decision of 2026-11-29, table in docs/convencoes/notacao-hungara.md).
++ * Applies to production and test code of every module except this one. A declared type must match its
++ * prefix; an inferred type can only be checked for a known prefix followed by an upper-case letter.
++ */
++class HungarianNotationTest {
++
++    private val lsFiles: List<KoFileDeclaration> = Konsist.scopeFromProject().files
++        .filterNot { cFile -> cFile.relativePath().startsWith("konsistTest/") }
++
++    @Test
++    fun `N1 properties, locals and parameters carry the prefix of their type`() {
++        val lsProperties = lsFiles.flatMap { cFile ->
++            cFile.properties(includeNested = true)
++                .filterNot { cProperty -> cProperty.hasConstModifier || cProperty.hasOverrideModifier }
++                .filterNot { cProperty -> isConstantName(cProperty.name) || isCompositionLocal(cProperty.name, cProperty.text) }
++                .mapNotNull { cProperty ->
++                    violation(sName = cProperty.name, sType = cProperty.type?.text)
++                        ?.let { sProblem -> "${cFile.relativePath()}: ${cProperty.name}: $sProblem" }
++                }
++        }
++        val lsVariables = lsFiles.flatMap { cFile ->
++            cFile.functions(includeNested = true, includeLocal = true)
++                .flatMap { cFunction -> cFunction.variables }
++                .mapNotNull { cVariable ->
++                    violation(sName = cVariable.name, sType = cVariable.type?.text)
++                        ?.let { sProblem -> "${cFile.relativePath()}: local ${cVariable.name}: $sProblem" }
++                }
++        }
++        val lsParameters = lsFiles.flatMap { cFile ->
++            cFile.functions(includeNested = true, includeLocal = true)
++                .filterNot { cFunction -> cFunction.hasOverrideModifier }
++                .flatMap { cFunction -> cFunction.parameters }
++                .filterNot { cParameter -> cParameter.name == "modifier" && cParameter.type.text == "Modifier" }
++                .mapNotNull { cParameter ->
++                    violation(sName = cParameter.name, sType = cParameter.type.text)
++                        ?.let { sProblem -> "${cFile.relativePath()}: parameter ${cParameter.name}: $sProblem" }
++                }
++        }
++        val lsConstructorParameters = lsFiles.flatMap { cFile ->
++            cFile.classes(includeNested = true, includeLocal = true)
++                .flatMap { cClass -> cClass.primaryConstructor?.parameters.orEmpty() }
++                .mapNotNull { cParameter ->
++                    violation(sName = cParameter.name, sType = cParameter.type.text)
++                        ?.let { sProblem -> "${cFile.relativePath()}: constructor parameter ${cParameter.name}: $sProblem" }
++                }
++        }
++        assertNoViolations(
++            (lsProperties + lsVariables + lsParameters + lsConstructorParameters).distinct(),
++            "N1: name values with the prefix of their type (sTitle: String, iCount: Int, blIsReady: Boolean, " +
++                "cLogger: Logger, eCause: Throwable, lsItems: List, fnOnClick: () -> Unit). Constants stay " +
++                "UPPER_SNAKE_CASE; the Compose `modifier` parameter and `override` members keep their names. " +
++                "Table: docs/convencoes/notacao-hungara.md.",
++        )
++    }
++}
++
++private val PREFIXES = listOf(
++    "bla", "sha", "cha", "ba", "ia", "sa", "la", "fa", "da", "bl", "en", "sh", "ch", "ls", "st", "mp",
++    "fl", "fn", "s", "i", "f", "b", "c", "e", "t", "l", "d",
++)
++private val EXACT_TYPES = mapOf(
++    "String" to "s", "Int" to "i", "Float" to "f", "Byte" to "b", "Boolean" to "bl", "Long" to "l",
++    "Double" to "d", "Short" to "sh", "Char" to "ch", "ByteArray" to "ba", "IntArray" to "ia",
++    "BooleanArray" to "bla", "ShortArray" to "sha", "LongArray" to "la", "FloatArray" to "fa",
++    "DoubleArray" to "da", "CharArray" to "cha", "Array<String>" to "sa",
++)
++private val GENERIC_TYPES = mapOf(
++    "List" to "ls", "MutableList" to "ls", "Set" to "st", "MutableSet" to "st", "Map" to "mp",
++    "MutableMap" to "mp", "Flow" to "fl", "StateFlow" to "fl", "SharedFlow" to "fl",
++    "MutableStateFlow" to "fl", "MutableSharedFlow" to "fl",
++)
++private val CONSTANT_NAME = Regex("^[A-Z][A-Z0-9_]*$")
++
++private fun isConstantName(sName: String): Boolean = CONSTANT_NAME.matches(sName)
++
++/** Compose convention (and lint check): CompositionLocal keys are named `LocalX`. */
++private fun isCompositionLocal(sName: String, sText: String): Boolean =
++    sName.startsWith("Local") && sText.contains("CompositionLocalOf")
++
++private fun hasPrefix(sName: String, sPrefix: String): Boolean =
++    sName.length > sPrefix.length && sName.startsWith(sPrefix) &&
++        sName[sPrefix.length].let { chNext -> chNext.isUpperCase() || chNext.isDigit() }
++
++/** The prefixes accepted for a declared type; null when the type is not written. */
++private fun expectedPrefixes(sDeclared: String?): List<String>? {
++    val sType = sDeclared?.trim()?.removeSuffix("?")?.substringAfterLast('.')?.takeIf { it.isNotEmpty() }
++        ?: return null
++    if (sType.contains("->")) return listOf("fn")
++    EXACT_TYPES[sType]?.let { return listOf(it) }
++    GENERIC_TYPES[sType.substringBefore('<')]?.let { return listOf(it) }
++    if (sType == "Throwable" || sType.endsWith("Exception") || sType.endsWith("Error")) return listOf("e")
++    // Enum, data class and plain class cannot be told apart from the text alone.
++    return listOf("c", "en", "t")
++}
++
++private fun violation(sName: String, sType: String?): String? {
++    if (sName == "it" || sName == "_") return null
++    val lsExpected = expectedPrefixes(sType)
++    return when {
++        lsExpected == null && PREFIXES.none { hasPrefix(sName, it) } ->
++            "no type prefix (inferred type: write the type or use a prefix from the table)"
++        lsExpected != null && lsExpected.none { hasPrefix(sName, it) } ->
++            "type ${sType?.trim()} takes prefix ${lsExpected.joinToString("/")}"
++        else -> null
++    }
++}
