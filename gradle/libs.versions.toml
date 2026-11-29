@@ -9,6 +9,9 @@ activityCompose = "1.13.0"
 kotlin = "2.4.21"
 # Compose 1.13 (BOM 2026.11.01) and material3 1.5 require minSdk 24; 2026.09.00 (Compose 1.12.1) is the last BOM that runs on API 23.
 composeBom = "2026.09.00"
+okhttp = "5.5.1"
+# Tests only: Android ships org.json, but unit tests run against stubs that throw.
+orgJson = "20260814"
 konsist = "0.18.1"
 # Navigation 3 1.2 requires minSdk 24 (checked in the AAR manifests); 1.1.1 is the last release for API 23.
 navigation3 = "1.1.1"
@@ -38,6 +41,8 @@ androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "navigation3" }
 androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-ui", version.ref = "navigation3" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 konsist = { group = "com.lemonappdev", name = "konsist", version.ref = "konsist" }
 junit-bom = { group = "org.junit", name = "junit-bom", version.ref = "junitBom" }
 junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter" }

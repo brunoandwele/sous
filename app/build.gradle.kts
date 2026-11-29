@@ -113,6 +113,7 @@ dependencies {
     implementation(project(":feature:home"))
     implementation(project(":feature:settings"))
     implementation(project(":gateway:alarm"))
+    implementation(project(":gateway:gemini"))
     implementation(project(":gateway:keystore"))
     implementation(project(":gateway:mic"))
     implementation(libs.kotlinx.coroutines.android)

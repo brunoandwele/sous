@@ -1,0 +1,118 @@
+package br.com.andwele.sous.gateway.gemini
+
+import br.com.andwele.sous.core.domain.voice.LiveEvent
+import br.com.andwele.sous.core.domain.voice.LiveSetup
+import br.com.andwele.sous.core.domain.voice.MIC_SAMPLE_RATE_HZ
+import br.com.andwele.sous.core.domain.voice.ToolParamType
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/**
+ * The JSON of the Live API (BidiGenerateContent, v1beta). Pure: Base64 comes in as functions, because
+ * android.util.Base64 does not exist in unit tests and java.util.Base64 needs API 26.
+ */
+internal class LiveProtocol(
+    private val fnEncode: (ByteArray) -> String,
+    private val fnDecode: (String) -> ByteArray,
+) {
+    fun setup(sModel: String, tSetup: LiveSetup): String = JSONObject()
+        .put(
+            "setup",
+            JSONObject()
+                .put("model", "models/$sModel")
+                .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("AUDIO")))
+                .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", tSetup.sSystemPrompt))))
+                .apply { if (tSetup.lsTools.isNotEmpty()) put("tools", JSONArray().put(declarations(tSetup))) },
+        )
+        .toString()
+
+    fun audio(baPcm: ByteArray): String = JSONObject()
+        .put(
+            "realtimeInput",
+            JSONObject().put(
+                "audio",
+                JSONObject().put("data", fnEncode(baPcm)).put("mimeType", "audio/pcm;rate=$MIC_SAMPLE_RATE_HZ"),
+            ),
+        )
+        .toString()
+
+    fun toolResult(sId: String, sName: String, mpResult: Map<String, Any?>): String = JSONObject()
+        .put(
+            "toolResponse",
+            JSONObject().put(
+                "functionResponses",
+                JSONArray().put(
+                    JSONObject().put("id", sId).put("name", sName).put("response", JSONObject(mpResult)),
+                ),
+            ),
+        )
+        .toString()
+
+    /** One server message may carry several events, in order: audio parts first, then the end of the turn. */
+    fun parse(sMessage: String): List<LiveEvent> {
+        val cRoot = try {
+            JSONObject(sMessage)
+        } catch (eCause: JSONException) {
+            return emptyList()
+        }
+        val lsEvents = mutableListOf<LiveEvent>()
+        if (cRoot.has("setupComplete")) lsEvents += LiveEvent.Ready
+        cRoot.optJSONObject("serverContent")?.let { cContent ->
+            if (cContent.optBoolean("interrupted")) lsEvents += LiveEvent.Interrupted
+            val cParts = cContent.optJSONObject("modelTurn")?.optJSONArray("parts") ?: JSONArray()
+            for (iPart in 0 until cParts.length()) {
+                val sData = cParts.optJSONObject(iPart)?.optJSONObject("inlineData")?.optString("data").orEmpty()
+                // A malformed part is dropped: throwing here would kill OkHttp's reader thread.
+                val baPcm = try {
+                    fnDecode(sData)
+                } catch (eCause: IllegalArgumentException) {
+                    null
+                }
+                if (sData.isNotEmpty() && baPcm != null) lsEvents += LiveEvent.Audio(baPcm = baPcm)
+            }
+            if (cContent.optBoolean("turnComplete")) lsEvents += LiveEvent.TurnComplete
+        }
+        val cCalls = cRoot.optJSONObject("toolCall")?.optJSONArray("functionCalls") ?: JSONArray()
+        for (iCall in 0 until cCalls.length()) {
+            val cCall = cCalls.optJSONObject(iCall) ?: continue
+            lsEvents += LiveEvent.ToolCall(
+                sId = cCall.optString("id"),
+                sName = cCall.optString("name"),
+                mpArgs = cCall.optJSONObject("args")?.toMap().orEmpty(),
+            )
+        }
+        return lsEvents
+    }
+
+    private fun declarations(tSetup: LiveSetup) = JSONObject().put(
+        "functionDeclarations",
+        JSONArray().apply {
+            tSetup.lsTools.forEach { tTool ->
+                val cProperties = JSONObject()
+                tTool.lsParams.forEach { tParam ->
+                    cProperties.put(
+                        tParam.sName,
+                        JSONObject().put("type", tParam.enType.wireName()).put("description", tParam.sDescription),
+                    )
+                }
+                val cRequired = JSONArray().apply { tTool.lsParams.filter { it.blRequired }.forEach { put(it.sName) } }
+                put(
+                    JSONObject()
+                        .put("name", tTool.sName)
+                        .put("description", tTool.sDescription)
+                        .put("parameters", JSONObject().put("type", "object").put("properties", cProperties).put("required", cRequired)),
+                )
+            }
+        },
+    )
+}
+
+private fun ToolParamType.wireName() = when (this) {
+    ToolParamType.INTEGER -> "integer"
+    ToolParamType.STRING -> "string"
+}
+
+private fun JSONObject.toMap(): Map<String, Any?> = keys().asSequence().associateWith { sKey ->
+    opt(sKey).takeUnless { it == JSONObject.NULL }
+}
