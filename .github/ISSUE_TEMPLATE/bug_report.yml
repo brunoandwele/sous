@@ -1,0 +1,27 @@
+name: Bug report
+description: Something on the tablet or in the app does not work as expected.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version or commit
+  - type: textarea
+    id: logs
+    attributes:
+      label: Crash journal or logs
+      description: Remove tokens, e-mail addresses and device identifiers before pasting.
+      render: text

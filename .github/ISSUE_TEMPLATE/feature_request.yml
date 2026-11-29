@@ -1,0 +1,17 @@
+name: Feature request
+description: Something Sous should do in the kitchen.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: The situation
+      description: What are you doing in the kitchen when you need this?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What Sous should do
+    validations:
+      required: true

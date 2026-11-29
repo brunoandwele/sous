@@ -1,0 +1,17 @@
+# Allowlist: this folder holds partition dumps (IMEI, calibration), device identifiers,
+# proprietary APKs and personal files. Only the files below are published.
+/*
+!/.gitignore
+!/README.md
+!/scripts/
+!/magisk-module/
+!/probes/
+/probes/*
+!/probes/webview-probe/
+/probes/webview-probe/*
+!/probes/webview-probe/AndroidManifest.xml
+!/probes/webview-probe/build.sh
+!/probes/webview-probe/src/
+!/backup/
+/backup/*
+!/backup/removed_paths.txt

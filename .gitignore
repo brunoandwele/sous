@@ -1,0 +1,25 @@
+# Build and IDE
+*.iml
+.gradle/
+.kotlin/
+**/build/
+/captures
+.externalNativeBuild
+.cxx
+.idea/
+local.properties
+.DS_Store
+
+# Artifacts and secrets never go to a public repo
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# Agent-local files
+CLAUDE.local.md
+.claude/settings.local.json
+mr.diff

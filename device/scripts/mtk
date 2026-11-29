@@ -1,0 +1,4 @@
+#!/bin/zsh
+# Wrapper for mtkclient (the pip-generated `mtk` entry point is broken upstream).
+T=${0:A:h}/../tools
+exec $T/venv/bin/python $T/mtkclient/mtk.py "$@"

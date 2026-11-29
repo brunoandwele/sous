@@ -1,0 +1,6 @@
+id=kitchenhub
+name=KitchenHub tuning
+version=1.0
+versionCode=1
+author=KitchenPartner
+description=M10A (MT6580): working zram, LMK/IO tuning, persistent ADB over Wi-Fi.

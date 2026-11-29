@@ -1,0 +1,5 @@
+# ADB over Wi-Fi survives reboots (adbd reads this when it starts).
+service.adb.tcp.port=5555
+persist.adb.tcp.port=5555
+# Keep more background processes cached instead of killing them early.
+ro.sys.fw.bg_apps_limit=24
