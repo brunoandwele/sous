@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import br.com.andwele.sous.core.domain.timer.TimerId
 import br.com.andwele.sous.core.ui.ClockText
 import br.com.andwele.sous.core.ui.SousCard
 import br.com.andwele.sous.core.ui.SousSpacing
@@ -37,9 +38,17 @@ import br.com.andwele.sous.core.ui.VoiceState
 data object HomeKey
 
 @Composable
-fun HomeScreen(cState: HomeState, modifier: Modifier = Modifier) {
+fun HomeScreen(cState: HomeState, cTimers: TimersState, modifier: Modifier = Modifier) {
     val tUiState by cState.flUiState.collectAsState()
-    HomeContent(tUiState = tUiState, modifier = modifier)
+    val tTimers by cTimers.flUiState.collectAsState()
+    HomeContent(
+        tUiState = tUiState,
+        tTimers = tTimers,
+        fnOnStartTimer = { lDurationMs -> cTimers.start(lDurationMs) },
+        fnOnCancelTimer = cTimers::cancel,
+        fnOnDismissDone = cTimers::clearDone,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -47,7 +56,14 @@ fun HomeScreen(cState: HomeState, modifier: Modifier = Modifier) {
  * happening now, one card per activity, with an example phrase while it is empty.
  */
 @Composable
-internal fun HomeContent(tUiState: HomeUiState, modifier: Modifier = Modifier) {
+internal fun HomeContent(
+    tUiState: HomeUiState,
+    tTimers: TimersUiState,
+    fnOnStartTimer: (Long) -> Unit,
+    fnOnCancelTimer: (TimerId) -> Unit,
+    fnOnDismissDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val cColors = SousTheme.cColors
     Row(
         modifier = modifier
@@ -73,10 +89,11 @@ internal fun HomeContent(tUiState: HomeUiState, modifier: Modifier = Modifier) {
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(SousSpacing.GAP),
         ) {
-            ActivityCard(
-                sLabel = stringResource(R.string.home_timers_label),
-                sTitle = stringResource(R.string.home_timers_empty),
-                sDetail = stringResource(R.string.home_timers_example),
+            TimersCard(
+                tTimers = tTimers,
+                fnOnStart = fnOnStartTimer,
+                fnOnCancel = fnOnCancelTimer,
+                fnOnDismissDone = fnOnDismissDone,
             )
             ActivityCard(
                 sLabel = stringResource(R.string.home_music_label),
@@ -169,6 +186,16 @@ private fun HomeContentPreview() {
                 enGreeting = Greeting.AFTERNOON,
                 enVoice = VoiceState.LISTENING,
             ),
+            tTimers = TimersUiState(
+                lsRows = listOf(
+                    TimerRow(cId = TimerId(1), sRemaining = "0:00", lDurationMs = 180_000, blIsDone = true),
+                    TimerRow(cId = TimerId(2), sRemaining = "7:42", lDurationMs = 600_000, blIsDone = false),
+                ),
+                blCanAdd = true,
+            ),
+            fnOnStartTimer = {},
+            fnOnCancelTimer = {},
+            fnOnDismissDone = {},
         )
     }
 }
