@@ -1,6 +1,6 @@
 # Política de uso de IA
 
-Revisada em 2026-11-28. Uma página, de propósito. Projeto pessoal e público: "a equipe" é o dono do
+Revisada em 2026-11-29. Uma página, de propósito. Projeto pessoal e público: "a equipe" é o dono do
 repositório, e "MR" vale como PR do GitHub.
 
 ## Ferramentas e contas aprovadas
@@ -15,9 +15,11 @@ repositório, e "MR" vale como PR do GitHub.
 - Uma tarefa por sessão; sessão nova entre tarefas diferentes.
 - Mudança que cruza módulos, mexe em API pública ou toca a zona amarela começa com um plano aprovado.
 - Quem está aprendendo um módulo usa a IA para perguntar e entender, e escreve o código sozinho.
-- O autor explica o MR sem IA. Revisor que não entendeu devolve para explicação ou divisão. Devolver é o
-  combinado, não uma crítica ao autor: gerar custa pouco e revisar custa o mesmo de sempre, então quem gera
-  não passa o custo de entender para quem revisa.
+- O agente preenche a descrição inteira do MR. O dono lê a descrição e o diff, marca a caixa e assina em
+  "Aprovação do dono" (decisão do dono em 2026-11-29; antes, o autor escrevia as seções 1 a 3 sem IA). MR sem
+  a caixa marcada e assinada não entra. Quem não entendeu devolve para explicação ou divisão. Devolver é o
+  combinado, não uma crítica: gerar custa pouco e revisar custa o mesmo de sempre, então quem gera não passa
+  o custo de entender para quem revisa.
 - MR pequeno: um assunto, alvo de 200 linhas e 8 arquivos de produção, teto de 400 e 15. Mudança grande vira
   uma série de MRs (`docs/governanca-ia/mr-em-serie.md`), cada um revisável numa leitura e reversível sozinho.
 - Os rótulos `tamanho:excecao` e `teste:excecao` só são postos por uma pessoa, com o motivo na descrição:
