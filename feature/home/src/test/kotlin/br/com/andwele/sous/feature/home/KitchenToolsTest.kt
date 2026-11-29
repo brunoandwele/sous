@@ -2,6 +2,9 @@ package br.com.andwele.sous.feature.home
 
 import br.com.andwele.sous.core.domain.FailureReason
 import br.com.andwele.sous.core.domain.Outcome
+import br.com.andwele.sous.core.domain.search.SearchGateway
+import br.com.andwele.sous.core.domain.search.SearchResult
+import br.com.andwele.sous.core.domain.search.SearchSource
 import br.com.andwele.sous.core.domain.timer.MAX_TIMERS
 import br.com.andwele.sous.core.domain.weather.WeatherDay
 import br.com.andwele.sous.core.domain.weather.WeatherGateway
@@ -20,12 +23,16 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class KitchenToolsTest {
 
-    private fun TestScope.tools(cWeather: WeatherGateway? = null): Pair<KitchenTools, TimersState> {
+    private fun TestScope.tools(
+        cWeather: WeatherGateway? = null,
+        cSearch: SearchGateway? = null,
+    ): Pair<KitchenTools, TimersState> {
         val cTimers = TimersState(cScope = backgroundScope, fnNowMs = { testScheduler.currentTime })
         val cTools = KitchenTools(
             cTimers = cTimers,
             cMainDispatcher = StandardTestDispatcher(testScheduler),
             cWeather = cWeather,
+            cSearch = cSearch,
         )
         return cTools to cTimers
     }
@@ -39,12 +46,25 @@ class KitchenToolsTest {
         }
     }
 
+    private class FakeSearch(private val cOutcome: Outcome<SearchResult>) : SearchGateway {
+        val lsAsked = mutableListOf<String>()
+
+        override suspend fun search(sQuestion: String): Outcome<SearchResult> {
+            lsAsked += sQuestion
+            return cOutcome
+        }
+    }
+
     @Test
     fun everyDeclaredToolIsHandled() = runTest {
-        val (cTools, _) = tools(cWeather = FakeWeather(Outcome.Success(null)))
+        val (cTools, _) = tools(
+            cWeather = FakeWeather(Outcome.Success(null)),
+            cSearch = FakeSearch(Outcome.Success(SearchResult(sAnswer = null, lsSources = emptyList()))),
+        )
 
         cTools.lsSpecs.forEach { tSpec ->
-            val mpResult = cTools.call(sName = tSpec.sName, mpArgs = mapOf("minutes" to 1, "timer_id" to 1, "place" to "X"))
+            val mpArgs = mapOf("minutes" to 1, "timer_id" to 1, "place" to "X", "question" to "Q")
+            val mpResult = cTools.call(sName = tSpec.sName, mpArgs = mpArgs)
             assertTrue(tSpec.sName, mpResult["reason"] != "unknown_tool")
         }
     }
@@ -174,5 +194,46 @@ class KitchenToolsTest {
         assertEquals("place_not_found", cNotFound.call("get_weather", mapOf("place" to "Xyzzy"))["reason"])
         assertEquals("place_missing", cNotFound.call("get_weather", mapOf("place" to "  "))["reason"])
         assertEquals("weather_unavailable", cOffline.call("get_weather", mapOf("place" to "Campinas"))["reason"])
+    }
+
+    @Test
+    fun theSearchToolExistsOnlyWithAGatewayAndThenReplacesTheBuiltInSearch() = runTest {
+        val cWithout = tools().first
+        val cWith = tools(cSearch = FakeSearch(Outcome.Failure(FailureReason.UNKNOWN))).first
+
+        assertFalse(cWithout.lsSpecs.any { it.sName == "web_search" })
+        assertFalse(cWithout.blSearchesTheWeb)
+        assertTrue(cWith.lsSpecs.any { it.sName == "web_search" })
+        assertTrue(cWith.blSearchesTheWeb)
+    }
+
+    @Test
+    fun aSearchAnswersWithoutLinks() = runTest {
+        val cSearch = FakeSearch(
+            Outcome.Success(
+                SearchResult(
+                    sAnswer = "O tomate está em torno de 8 reais o quilo.",
+                    lsSources = listOf(SearchSource(sTitle = "Ceagesp", sUrl = "https://x.example", sSnippet = "Tomate R$ 8")),
+                ),
+            ),
+        )
+        val (cTools, _) = tools(cSearch = cSearch)
+
+        val mpResult = cTools.call("web_search", mapOf("question" to " preço do tomate em Campinas "))
+
+        assertEquals(listOf("preço do tomate em Campinas"), cSearch.lsAsked)
+        assertEquals("ok", mpResult["status"])
+        assertEquals("O tomate está em torno de 8 reais o quilo.", mpResult["answer"])
+        assertEquals(listOf(mapOf("title" to "Ceagesp", "snippet" to "Tomate R$ 8")), mpResult["sources"])
+    }
+
+    @Test
+    fun searchRefusalsSayWhy() = runTest {
+        val cNoKey = tools(cSearch = FakeSearch(Outcome.Failure(FailureReason.UNAUTHORIZED))).first
+        val cOffline = tools(cSearch = FakeSearch(Outcome.Failure(FailureReason.UNAVAILABLE))).first
+
+        assertEquals("search_key_missing_or_refused", cNoKey.call("web_search", mapOf("question" to "q"))["reason"])
+        assertEquals("question_missing", cNoKey.call("web_search", mapOf("question" to " "))["reason"])
+        assertEquals("search_unavailable", cOffline.call("web_search", mapOf("question" to "q"))["reason"])
     }
 }

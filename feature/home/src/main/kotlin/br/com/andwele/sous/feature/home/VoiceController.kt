@@ -53,7 +53,7 @@ class VoiceController(
     private val cSpeaker: SpeakerGateway,
     private val cLogger: Logger,
     private val cTools: VoiceTools = NoVoiceTools,
-    private val tSetup: LiveSetup = LiveSetup(sSystemPrompt = SYSTEM_PROMPT, lsTools = cTools.lsSpecs, blWebSearch = true),
+    private val tSetup: LiveSetup = LiveSetup(sSystemPrompt = SYSTEM_PROMPT, lsTools = cTools.lsSpecs, blWebSearch = !cTools.blSearchesTheWeb),
     private val fnDeviceContext: () -> String = ::deviceContext,
     private val lListenTimeoutMs: Long = LISTEN_TIMEOUT_MS,
     private val fnNowMs: () -> Long = System::currentTimeMillis,
@@ -73,6 +73,9 @@ class VoiceController(
     // case billing was turned on.
     private var lSearchRefusedAtMs: Long? = null
     private var cTimeout: Job? = null
+
+    // A web search takes seconds: while a tool runs, the cook is waiting for an answer, not quiet.
+    private var iToolsRunning = 0
     private var cPlayback: Channel<ByteArray>? = null
     private var iQueued = 0
 
@@ -210,9 +213,16 @@ class VoiceController(
             }
             // The model waits for the result before it goes on speaking, so answer it as soon as the tool returns.
             is LiveEvent.ToolCall -> launch {
-                val mpResult = cTools.call(sName = cEvent.sName, mpArgs = cEvent.mpArgs)
-                cLogger.info("voice") { "event=tool_call name=${cEvent.sName} status=${mpResult["status"]}" }
-                cSession.sendToolResult(sId = cEvent.sId, sName = cEvent.sName, mpResult = mpResult)
+                iToolsRunning++
+                cTimeout?.cancel()
+                try {
+                    val mpResult = cTools.call(sName = cEvent.sName, mpArgs = cEvent.mpArgs)
+                    cLogger.info("voice") { "event=tool_call name=${cEvent.sName} status=${mpResult["status"]}" }
+                    cSession.sendToolResult(sId = cEvent.sId, sName = cEvent.sName, mpResult = mpResult)
+                } finally {
+                    iToolsRunning--
+                    if (flState.value.enVoice == VoiceState.LISTENING) armQuietTimeout()
+                }
             }
             is LiveEvent.Resumable -> sResumeHandle = cEvent.sHandle
             is LiveEvent.Ended -> Unit
@@ -257,7 +267,12 @@ class VoiceController(
         // not the echo canceller's reference. Skip the mic until that tail has played.
         if (flState.value.enVoice == VoiceState.SPEAKING) lMicOpensAtMs = fnNowMs() + ECHO_TAIL_MS
         show(VoiceState.LISTENING)
+        armQuietTimeout()
+    }
+
+    private fun armQuietTimeout() {
         cTimeout?.cancel()
+        if (iToolsRunning > 0) return
         cTimeout = cScope.launch(cDispatcher) {
             delay(lListenTimeoutMs)
             cSessionJob?.cancel()
@@ -312,9 +327,11 @@ private const val SYSTEM_PROMPT =
         "quantities, then ask whether to start; go through the steps one or two at a time and wait for the cook to " +
         "say continue. Remember everything said in this conversation, such as the recipe, the step the cook is on " +
         "and how many people will eat, and use it without asking again.\n" +
-        "Help with quantities, substitutions, techniques, food safety and doneness. You can search the web: do it " +
-        "whenever the answer depends on today or on facts you may not know, such as the weather forecast, prices, " +
-        "opening hours, news or a specific recipe, and say the answer plainly without reading links. For the weather, " +
+        "Help with quantities, substitutions, techniques, food safety and doneness. You can search the web, with " +
+        "web_search when you have it: do it whenever the answer depends on today or on facts you may not know, such " +
+        "as prices, opening hours, news or a specific recipe. First say in a few words that you will look it up, " +
+        "then summarize the answer in one or two sentences without reading links. If web_search says the key is " +
+        "missing or refused, tell the cook to save a Tavily key in Configuração, a long press on Sous. For the weather, " +
         "call get_weather with the cook's city and say the temperature and the chance of rain; for the weather or " +
         "local prices, ask the city once and remember it. Answer any other question the cook asks too.\n" +
         "If the cook asks for music, say " +
