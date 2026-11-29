@@ -1,8 +1,12 @@
 package br.com.andwele.sous
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -78,7 +82,7 @@ private fun SousNavDisplay(cContainer: AppContainer) {
     }
     NavDisplay(
         backStack = lsBackStack,
-        onBack = { lsBackStack.removeLastOrNull() },
+        onBack = { lsBackStack.popUnlessRoot() },
         entryProvider = entryProvider {
             entry<HomeKey> {
                 HomeScreen(
@@ -90,8 +94,21 @@ private fun SousNavDisplay(cContainer: AppContainer) {
                 )
             }
             entry<SettingsKey> {
-                SettingsScreen(cState = cContainer.cSettingsState, fnOnBack = { lsBackStack.removeLastOrNull() })
+                SettingsScreen(
+                    cState = cContainer.cSettingsState,
+                    fnOnBack = { lsBackStack.popUnlessRoot() },
+                    fnOnOpenOtherHome = { cContext.openHomeSettings() },
+                )
             }
         },
     )
+}
+
+/** Opens the system list of home apps, falling back to the Settings app on ROMs that removed that screen. */
+private fun Context.openHomeSettings() {
+    try {
+        startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+    } catch (eMissing: ActivityNotFoundException) {
+        startActivity(Intent(Settings.ACTION_SETTINGS))
+    }
 }

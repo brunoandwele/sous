@@ -1,6 +1,7 @@
 <resources>
     <string name="settings_title">Configuração</string>
     <string name="settings_back">Voltar</string>
+    <string name="settings_other_home">Trocar tela inicial</string>
     <string name="settings_key_label">Chave do Gemini</string>
     <string name="settings_key_loading">Lendo…</string>
     <string name="settings_key_missing">Nenhuma chave salva</string>
