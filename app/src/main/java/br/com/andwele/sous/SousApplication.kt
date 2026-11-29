@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import br.com.andwele.sous.core.domain.Outcome
 import br.com.andwele.sous.core.domain.alarm.AlarmGateway
+import br.com.andwele.sous.core.domain.secret.SecretGateway
 import br.com.andwele.sous.core.domain.telemetry.LogLevel
 import br.com.andwele.sous.core.domain.telemetry.Logger
 import br.com.andwele.sous.core.domain.telemetry.Tracer
@@ -16,6 +17,7 @@ import br.com.andwele.sous.core.telemetry.LogcatLogger
 import br.com.andwele.sous.feature.home.HomeState
 import br.com.andwele.sous.feature.home.TimersState
 import br.com.andwele.sous.gateway.alarm.MediaPlayerAlarmGateway
+import br.com.andwele.sous.gateway.keystore.KeystoreSecretGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,6 +57,9 @@ class AppContainer(
     val cTimersState by lazy { TimersState(cScope = cAppScope, fnNowMs = SystemClock::elapsedRealtime) }
 
     private val cAlarm: AlarmGateway = MediaPlayerAlarmGateway(cContext = cAppContext)
+
+    // noBackupFilesDir: the ciphertext only opens with this device's keystore, so it must never reach a backup.
+    val cSecrets: SecretGateway by lazy { KeystoreSecretGateway(cDir = File(cAppContext.noBackupFilesDir, "secrets")) }
 
     /**
      * Rings while a finished timer waits for "Pronto", whatever screen is showing. Runs for the whole process;
