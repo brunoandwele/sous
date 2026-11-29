@@ -22,8 +22,9 @@ Nada declarado antes desta governança; nada a comparar.
 | Concorrência e fluxo | nenhuma | coroutines e Flow **[O]** | sem decisão | não |
 | Tratamento de erro | 0 throw/catch/Result | um estilo por camada **[I]** | Gateways capturam na borda e devolvem tipo selado de `core.domain` | K6 |
 | Padrões de design em uso | nenhum | não impor **[E]** | — | não |
-| Convenções de nome e de teste | 1 teste snake_case (template) | ferramenta, não texto **[O]** | sem decisão | não |
-| Integrações externas | nenhuma | só o adaptador importa o SDK **[L]** | lista de SDKs PROPOSTA | K4 (desligada até confirmar) |
+| Convenções de nome | 1 teste snake_case (template) | ferramenta, não texto **[O]** | Notação húngara (2026-11-29), tabela em `docs/convencoes/notacao-hungara.md`; nomes de teste sem decisão | ainda não (regra Konsist possível; zona vermelha, liga o dono) |
+| Toolkit de UI | template em Compose | — | Compose + Navigation 3 (2026-11-29); medir a primeira tela no release, no tablet | não |
+| Integrações externas | nenhuma | só o adaptador importa o SDK **[L]** | lista de SDKs confirmada em 2026-11-29 | K4 (desligada; ligar é editar `konsistTest/`, zona vermelha) |
 | Logs | 1 import de `android.util.Log` (template) | — | Só `core.telemetry` loga; release sem Logcat | K7 |
 
 ## 4. Regras geradas
@@ -52,7 +53,8 @@ Nenhuma: projeto novo. O template atual (`MainActivity` em `br.com.andwele.sous`
 `:app`, fora do escopo das regras de `feature`, `gateway` e `core`.
 
 ## 6. Perguntas em aberto
-- Lista de SDKs de K4 (Gemini, Spotify, OkHttp/Ktor, `AudioRecord`, `AcousticEchoCanceler`, `TextToSpeech`).
-- Toolkit de UI (Views ou Compose): o projeto irmão mediu Compose 2,6× maior em APK e 20–70 % mais CPU numa
-  TV mais rápida que este tablet. Decidir antes da primeira tela.
+- Ligar K4 (lista confirmada): retirar o `@Disabled` em `konsistTest/`, que é zona vermelha.
+- Compose foi escolhido sabendo que o projeto irmão mediu Compose 2,6× maior em APK e 20–70 % mais CPU numa
+  TV mais rápida que este tablet. Compose e Navigation 3 exigem minSdk 23, exatamente o do tablet: se o
+  AndroidX subir o mínimo, o app fica na última versão compatível.
 - Concorrência, nomes de teste e onde mora cada tipo de classe: sem decisão, sem regra.

@@ -5,8 +5,8 @@
 
 ## Comandos
 - Build e testes (JDK 17): `./gradlew assembleDebug testDebugUnitTest`
-- Antes de concluir uma tarefa, rode e mostre o resultado: `./gradlew check -x lint`
-  (regras de arquitetura entram em `check` no PR 3/3 da governança)
+- Antes de concluir uma tarefa, rode e mostre o resultado: `./gradlew check -x lint` (inclui as regras
+  de arquitetura de `konsistTest/`)
 - Antes de abrir o PR: `python3 scripts/governanca/verificar_mr.py` (tamanho, zonas, teste removido,
   erro escondido, dado sensível). A mesma checagem roda ao fim de cada tarefa e no CI.
 
@@ -35,6 +35,8 @@
 - Desempenho se mede no build de release, no tablet; o debug engana.
 
 ## Ao mexer em código
+- Nomes em notação húngara (`sTitle`, `iCount`, `blIsReady`, `cLogger`, `tTurn`): leia a tabela em
+  `docs/convencoes/notacao-hungara.md` antes de escrever Kotlin. UI em Compose + Navigation 3.
 - Siga os padrões que o módulo já usa. Padrão, biblioteca ou abstração nova entra no plano antes do código.
 - Corrigiu um bug sem teste? Escreva antes um teste que reproduz o bug.
 - Se um teste ou checagem parecer errado, pare e explique. Não os afrouxe, apague nem ignore para passar.
