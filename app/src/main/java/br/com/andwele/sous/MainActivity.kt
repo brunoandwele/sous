@@ -1,12 +1,16 @@
 package br.com.andwele.sous
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import br.com.andwele.sous.core.domain.telemetry.info
@@ -21,6 +25,7 @@ class MainActivity : ComponentActivity() {
         val cContainer = (application as SousApplication).cContainer
         cContainer.cTracer.trace("MainActivity.onCreate") {
             enableEdgeToEdge()
+            enterKioskWindow()
             setContent {
                 SousTheme {
                     SousNavDisplay(cContainer)
@@ -28,6 +33,18 @@ class MainActivity : ComponentActivity() {
             }
         }
         cContainer.cLogger.info("app") { "event=activity_created restored=${savedInstanceState != null}" }
+    }
+
+    /**
+     * A kitchen hub is read from across the room: the screen never sleeps while Sous is in front, and the system
+     * bars stay hidden until a swipe from the edge brings them back for a moment.
+     */
+    private fun enterKioskWindow() {
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        WindowCompat.getInsetsController(window, window.decorView).run {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
     }
 }
 
