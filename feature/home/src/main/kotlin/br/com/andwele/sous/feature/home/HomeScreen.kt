@@ -46,6 +46,7 @@ fun HomeScreen(
     cVoice: VoiceController,
     fnOnTalk: () -> Unit,
     fnOnOpenSettings: () -> Unit,
+    fnOnOpenRecipes: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tUiState by cState.flUiState.collectAsState()
@@ -60,6 +61,7 @@ fun HomeScreen(
         fnOnCancelTimer = cTimers::cancel,
         fnOnDismissDone = cTimers::clearDone,
         fnOnOpenSettings = fnOnOpenSettings,
+        fnOnOpenRecipes = fnOnOpenRecipes,
         modifier = modifier,
     )
 }
@@ -78,6 +80,7 @@ internal fun HomeContent(
     fnOnCancelTimer: (TimerId) -> Unit,
     fnOnDismissDone: () -> Unit,
     fnOnOpenSettings: () -> Unit,
+    fnOnOpenRecipes: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val cColors = SousTheme.cColors
@@ -110,6 +113,12 @@ internal fun HomeContent(
                 fnOnStart = fnOnStartTimer,
                 fnOnCancel = fnOnCancelTimer,
                 fnOnDismissDone = fnOnDismissDone,
+            )
+            ActivityCard(
+                sLabel = stringResource(R.string.home_recipes_label),
+                sTitle = stringResource(R.string.home_recipes_title),
+                sDetail = stringResource(R.string.home_recipes_example),
+                fnOnClick = fnOnOpenRecipes,
             )
             ActivityCard(
                 sLabel = stringResource(R.string.home_music_label),
@@ -194,13 +203,15 @@ private fun VoiceDock(tVoice: VoiceUiState, fnOnTalk: () -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.ActivityCard(sLabel: String, sTitle: String, sDetail: String) {
+private fun ColumnScope.ActivityCard(sLabel: String, sTitle: String, sDetail: String, fnOnClick: (() -> Unit)? = null) {
     val cColors = SousTheme.cColors
     val cTypography = SousTheme.cTypography
     SousCard(
         modifier = Modifier
             .weight(1f)
             .fillMaxWidth(),
+        sOnClickLabel = if (fnOnClick != null) sTitle else null,
+        fnOnClick = fnOnClick,
     ) {
         BasicText(text = sLabel.uppercase(), style = cTypography.cLabel.copy(color = cColors.cSecondary))
         Spacer(Modifier.weight(1f))
@@ -233,6 +244,7 @@ private fun HomeContentPreview() {
             fnOnCancelTimer = {},
             fnOnDismissDone = {},
             fnOnOpenSettings = {},
+            fnOnOpenRecipes = {},
         )
     }
 }

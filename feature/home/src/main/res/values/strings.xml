@@ -20,6 +20,9 @@
     <string name="home_timer_seconds">%1$d s</string>
     <string name="home_timer_cancel">Cancelar</string>
     <string name="home_timer_done">Pronto</string>
+    <string name="home_recipes_label">Receitas</string>
+    <string name="home_recipes_title">Receitas salvas</string>
+    <string name="home_recipes_example">“Sous, abre a receita de feijoada”</string>
     <string name="home_music_label">Música</string>
     <string name="home_music_empty">Nada tocando</string>
     <string name="home_music_example">“Sous, toca um jazz”</string>
