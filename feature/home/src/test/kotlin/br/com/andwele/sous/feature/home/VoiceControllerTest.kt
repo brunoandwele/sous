@@ -29,10 +29,13 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceControllerTest {
-    private val cSession = FakeSession()
+    private val lsSessions = mutableListOf<FakeSession>()
+    private val lsSetups = mutableListOf<LiveSetup>()
+    private val cSession: FakeSession get() = lsSessions.last()
     private val cSpeaker = FakeSpeaker()
     private var iOpened = 0
 
@@ -48,13 +51,15 @@ class VoiceControllerTest {
         cLive = object : LiveGateway {
             override fun open(sApiKey: String, tSetup: LiveSetup): Outcome<LiveSession> {
                 iOpened++
-                return Outcome.Success(cSession)
+                lsSetups += tSetup
+                return Outcome.Success(FakeSession().also { lsSessions += it })
             }
         },
         cSpeaker = cSpeaker,
         cLogger = SilentLogger,
         cTools = cTools,
-        tSetup = LiveSetup(sSystemPrompt = "", lsTools = cTools.lsSpecs),
+        tSetup = LiveSetup(sSystemPrompt = "P", lsTools = cTools.lsSpecs),
+        fnDeviceContext = { "CTX" },
         lListenTimeoutMs = 15_000,
         fnNowMs = { testScheduler.currentTime },
     )
@@ -185,6 +190,67 @@ class VoiceControllerTest {
         assertEquals(listOf("start_timer" to mapOf<String, Any?>("minutes" to 5)), cTools.lsCalls)
         assertEquals(listOf(Triple("call-7", "start_timer", mapOf<String, Any?>("status" to "started"))), cSession.lsToolResults)
         assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
+    }
+
+    /** One full exchange that leaves [sHandle] with the controller, then a tap that ends the session. */
+    private fun TestScope.talkAndStop(cVoice: VoiceController, sHandle: String?) {
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Ready)
+        sHandle?.let { cSession.emit(LiveEvent.Resumable(sHandle = it)) }
+        runCurrent()
+        cVoice.onTalk()
+        runCurrent()
+    }
+
+    @Test
+    fun theDeviceContextTellsTheModelTheLocalDateAndZone() {
+        val sContext = deviceContext(lNowMs = 0, cZone = TimeZone.getTimeZone("UTC"))
+
+        assertEquals("Local date and time on the tablet: quinta-feira, 1 de janeiro de 1970, 00:00, time zone UTC.", sContext)
+    }
+
+    @Test
+    fun theNextTapResumesTheSameConversation() = runTest {
+        val cVoice = controller()
+
+        talkAndStop(cVoice, sHandle = "h-1")
+        advanceTimeBy(60_000)
+        cVoice.onTalk()
+        runCurrent()
+
+        assertEquals(listOf(null, "h-1"), lsSetups.map { it.sResumeHandle })
+        assertEquals("P\nCTX", lsSetups.last().sSystemPrompt)
+    }
+
+    @Test
+    fun aConversationIdleForTooLongStartsOver() = runTest {
+        val cVoice = controller()
+
+        talkAndStop(cVoice, sHandle = "h-1")
+        advanceTimeBy(111L * 60 * 1_000)
+        cVoice.onTalk()
+        runCurrent()
+
+        assertEquals(null, lsSetups.last().sResumeHandle)
+    }
+
+    @Test
+    fun aRefusedHandleRetriesOnceAsANewConversation() = runTest {
+        val cVoice = controller()
+        talkAndStop(cVoice, sHandle = "h-1")
+        cVoice.onTalk()
+        runCurrent()
+
+        cSession.emit(LiveEvent.Ended(enReason = FailureReason.UNAVAILABLE, iCode = 1008))
+        runCurrent()
+
+        assertEquals(listOf(null, "h-1", null), lsSetups.map { it.sResumeHandle })
+        assertEquals(VoiceUiState(VoiceState.THINKING, null), cVoice.flUiState.value)
+        cSession.emit(LiveEvent.Ended(enReason = FailureReason.UNAVAILABLE, iCode = 1011))
+        runCurrent()
+        assertEquals(3, iOpened)
+        assertEquals(VoiceUiState(VoiceState.IDLE, VoiceNotice.UNAVAILABLE), cVoice.flUiState.value)
     }
 
     @Test

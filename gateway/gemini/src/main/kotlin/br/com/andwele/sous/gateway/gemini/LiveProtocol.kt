@@ -23,7 +23,10 @@ internal class LiveProtocol(
                 .put("model", "models/$sModel")
                 .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("AUDIO")))
                 .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", tSetup.sSystemPrompt))))
-                .apply { if (tSetup.lsTools.isNotEmpty()) put("tools", JSONArray().put(declarations(tSetup))) },
+                // A sliding window lifts the 15 minute limit of audio sessions by dropping the oldest turns.
+                .put("contextWindowCompression", JSONObject().put("slidingWindow", JSONObject()))
+                .put("sessionResumption", JSONObject().apply { tSetup.sResumeHandle?.let { put("handle", it) } })
+                .apply { tools(tSetup)?.let { put("tools", it) } },
         )
         .toString()
 
@@ -73,6 +76,10 @@ internal class LiveProtocol(
             }
             if (cContent.optBoolean("turnComplete")) lsEvents += LiveEvent.TurnComplete
         }
+        cRoot.optJSONObject("sessionResumptionUpdate")?.let { cUpdate ->
+            val sHandle = cUpdate.optString("newHandle")
+            if (cUpdate.optBoolean("resumable") && sHandle.isNotEmpty()) lsEvents += LiveEvent.Resumable(sHandle = sHandle)
+        }
         val cCalls = cRoot.optJSONObject("toolCall")?.optJSONArray("functionCalls") ?: JSONArray()
         for (iCall in 0 until cCalls.length()) {
             val cCall = cCalls.optJSONObject(iCall) ?: continue
@@ -83,6 +90,13 @@ internal class LiveProtocol(
             )
         }
         return lsEvents
+    }
+
+    private fun tools(tSetup: LiveSetup): JSONArray? {
+        val cTools = JSONArray()
+        if (tSetup.lsTools.isNotEmpty()) cTools.put(declarations(tSetup))
+        if (tSetup.blWebSearch) cTools.put(JSONObject().put("googleSearch", JSONObject()))
+        return cTools.takeIf { it.length() > 0 }
     }
 
     private fun declarations(tSetup: LiveSetup) = JSONObject().put(
