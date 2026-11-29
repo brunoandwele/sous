@@ -25,7 +25,8 @@
     public static int println(...);
 }
 
-# Only the no-argument overload: printStackTrace(PrintWriter) writes the crash journal.
+# Only the no-argument overload, which goes to System.err (Logcat on Android). Overloads that take a
+# stream or writer write where the caller asked, so they stay.
 -assumenosideeffects class java.lang.Throwable {
     public void printStackTrace();
 }
