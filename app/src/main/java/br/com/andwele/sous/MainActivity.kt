@@ -42,7 +42,7 @@ private fun SousNavDisplay(cContainer: AppContainer) {
         backStack = lsBackStack,
         onBack = { lsBackStack.removeLastOrNull() },
         entryProvider = entryProvider {
-            entry<HomeKey> { HomeScreen(cState = cContainer.cHomeState) }
+            entry<HomeKey> { HomeScreen(cState = cContainer.cHomeState, cTimers = cContainer.cTimersState) }
         },
     )
 }

@@ -8,6 +8,10 @@
     <string name="home_timers_label">Timers</string>
     <string name="home_timers_empty">Nada no fogo</string>
     <string name="home_timers_example">“Sous, timer de 10 minutos”</string>
+    <string name="home_timer_minutes">%1$d min</string>
+    <string name="home_timer_seconds">%1$d s</string>
+    <string name="home_timer_cancel">Cancelar</string>
+    <string name="home_timer_done">Pronto</string>
     <string name="home_music_label">Música</string>
     <string name="home_music_empty">Nada tocando</string>
     <string name="home_music_example">“Sous, toca um jazz”</string>

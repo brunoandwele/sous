@@ -2,6 +2,7 @@ package br.com.andwele.sous
 
 import android.app.Application
 import android.content.pm.ApplicationInfo
+import android.os.SystemClock
 import br.com.andwele.sous.core.domain.telemetry.LogLevel
 import br.com.andwele.sous.core.domain.telemetry.Logger
 import br.com.andwele.sous.core.domain.telemetry.Tracer
@@ -9,6 +10,7 @@ import br.com.andwele.sous.core.telemetry.AndroidxTracer
 import br.com.andwele.sous.core.telemetry.CrashJournal
 import br.com.andwele.sous.core.telemetry.LogcatLogger
 import br.com.andwele.sous.feature.home.HomeState
+import br.com.andwele.sous.feature.home.TimersState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +39,9 @@ class AppContainer(blIsDebuggable: Boolean, blForceAppTracing: Boolean, cFilesDi
             cLocale = Locale.forLanguageTag("pt-BR"),
         )
     }
+
+    // Monotonic: a wall-clock change (NTP, manual) must never shorten or stretch a running timer.
+    val cTimersState by lazy { TimersState(cScope = cAppScope, fnNowMs = SystemClock::elapsedRealtime) }
 }
 
 class SousApplication : Application() {
