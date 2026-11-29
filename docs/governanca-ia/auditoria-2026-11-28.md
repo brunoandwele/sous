@@ -1,7 +1,7 @@
 # Governança de IA: Sous, 2026-11-28
 
 Modo: aplicar, em 3 PRs empilhados (o teto de 400 linhas não comporta tudo num só).
-Projeto: novo. Resultado: Conforme com ressalvas (PR 3/3 pendente; pendências humanas abaixo).
+Projeto: novo. Resultado: Conforme com ressalvas (Gradle pelo agente com sandbox e pendências humanas abaixo).
 
 ## Achados críticos
 - `device/hwparam.json` (MEID), `device/.state` e `device/backup/*` (getprop, settings, APKs proprietários,
@@ -28,9 +28,9 @@ Detalhes e mensagens em `perfil-arquitetura.md`, seção 4.
 | Item | Antes | Depois | Evidência |
 | --- | --- | --- | --- |
 | 1 AGENTS.md curto, comandos verificados | não havia | 41 linhas, comandos executados | `AGENTS.md` |
-| 2 Zonas com `deny` | não havia | zonas definidas; `deny` no PR 3/3 | `config/governanca/zonas.txt` |
+| 2 Zonas com `deny` | não havia | `deny` de Edit e `denyWrite`/`denyRead` no sandbox, testados | `.claude/settings.json` |
 | 3 Build e testes bloqueiam | sem CI | job `build` (`assembleDebug check -x lint`) | `.github/workflows/governanca.yml` |
-| 4 Fronteiras checadas por máquina | não | PR 3/3 | — |
+| 4 Fronteiras checadas por máquina | não | G1, K1–K3, K5–K7 em `check`; `:konsistTest:test` roda no job `build` do CI | `konsistTest/`, run 46219001180 |
 | 5 Dump de API | não se aplica (app, sem biblioteca publicada) | — | — |
 | 6 Lint visível sem bloquear | não | job `lint` com `continue-on-error` | workflow |
 | 7 Segredo fora do repositório | — | varredura limpa; push protection ligado | `verificar_mr.py --tudo` |

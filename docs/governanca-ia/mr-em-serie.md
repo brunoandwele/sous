@@ -40,8 +40,10 @@ Plano de série é zona amarela: sem aprovação de uma pessoa, nenhum código.
 
 ## Ramos e ordem de merge (GitHub)
 - **Empilhado:** o PR 1 aponta para `main`; o PR *n* aponta para o ramo do PR *n−1*. Faça o merge de baixo
-  para cima (squash). Com "apagar branch após o merge" ligado, o GitHub reaponta o PR seguinte para `main`;
-  depois, rebase do seguinte sobre a `main` nova (`git rebase --onto origin/main <ramo-anterior>`).
+  para cima (squash). Com "apagar branch após o merge" ligado, o GitHub reaponta o PR seguinte para `main`.
+  Depois, no ramo do PR seguinte: `git fetch && git merge origin/main && git push` (push normal, sem force:
+  o agente não tem permissão de force push). O merge sai limpo porque o squash tem o mesmo conteúdo, a `main`
+  continua linear porque o PR seguinte também entra por squash, e o push dispara o CI contra a base nova.
 - **Sequencial:** abra o MR *n+1* só depois do merge do *n*. Mais lento, sem retrabalho de rebase.
 - Padrão: empilhe até 3 MRs abertos ao mesmo tempo; o resto espera. Mudou um MR de baixo depois da
   revisão? Rebase dos de cima (`git rebase --onto`), rodando os testes de cada um.
