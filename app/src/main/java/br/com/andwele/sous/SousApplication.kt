@@ -11,6 +11,7 @@ import br.com.andwele.sous.core.domain.telemetry.LogLevel
 import br.com.andwele.sous.core.domain.telemetry.Logger
 import br.com.andwele.sous.core.domain.telemetry.Tracer
 import br.com.andwele.sous.core.domain.telemetry.warn
+import br.com.andwele.sous.core.domain.voice.MicGateway
 import br.com.andwele.sous.core.telemetry.AndroidxTracer
 import br.com.andwele.sous.core.telemetry.CrashJournal
 import br.com.andwele.sous.core.telemetry.LogcatLogger
@@ -19,6 +20,7 @@ import br.com.andwele.sous.feature.home.TimersState
 import br.com.andwele.sous.feature.settings.SettingsState
 import br.com.andwele.sous.gateway.alarm.MediaPlayerAlarmGateway
 import br.com.andwele.sous.gateway.keystore.KeystoreSecretGateway
+import br.com.andwele.sous.gateway.mic.AudioRecordMicGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -61,6 +63,8 @@ class AppContainer(
 
     // noBackupFilesDir: the ciphertext only opens with this device's keystore, so it must never reach a backup.
     val cSecrets: SecretGateway by lazy { KeystoreSecretGateway(cDir = File(cAppContext.noBackupFilesDir, "secrets")) }
+
+    val cMic: MicGateway by lazy { AudioRecordMicGateway() }
 
     val cSettingsState by lazy { SettingsState(cScope = cAppScope, cSecrets = cSecrets) }
 

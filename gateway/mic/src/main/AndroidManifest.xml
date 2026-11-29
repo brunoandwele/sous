@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Runtime permission since API 23: the app asks for it before the first capture. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+</manifest>
