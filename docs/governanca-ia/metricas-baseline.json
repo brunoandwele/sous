@@ -1,0 +1,16 @@
+{
+  "gerado_em": "2026-11-28",
+  "branch": "main",
+  "periodo_inicio": "2026-09-05",
+  "semanas": 12,
+  "janela_dias": 30,
+  "integracoes": 1,
+  "integracoes_por_semana": 0.08,
+  "integracoes_de_correcao": 0,
+  "reverts": 0,
+  "pct_com_correcao_na_janela": 0.0,
+  "pct_arquivos_retocados_na_janela": 0.0,
+  "linhas_por_integracao_mediana": 9299,
+  "pct_integracoes_acima_200_linhas": 100.0,
+  "pct_integracoes_acima_400_linhas": 100.0
+}
