@@ -22,9 +22,9 @@ import java.util.concurrent.TimeUnit
 const val GEMINI_LIVE_MODEL = "gemini-3.8-live"
 
 /**
- * Gemini Live over a WebSocket. The API key arrives per session from the device keystore and only travels in the
- * request URL, over TLS. There is no logging interceptor, and OkHttp exceptions never leave this class, so neither
- * the URL nor the key can reach a log.
+ * Gemini Live over a WebSocket. The API key arrives per session from the device keystore and only travels in a
+ * request header, over TLS. There is no logging interceptor, and OkHttp exceptions never leave this class, so the key
+ * cannot reach a log.
  */
 class OkHttpLiveGateway(
     private val cClient: OkHttpClient = OkHttpClient.Builder()
@@ -39,11 +39,7 @@ class OkHttpLiveGateway(
     )
 
     override fun open(sApiKey: String, tSetup: LiveSetup): Outcome<LiveSession> {
-        val cRequest = try {
-            Request.Builder().url("$ENDPOINT?key=$sApiKey").build()
-        } catch (eCause: IllegalArgumentException) {
-            return Outcome.Failure(FailureReason.UNAUTHORIZED)
-        }
+        val cRequest = liveRequest(sApiKey) ?: return Outcome.Failure(FailureReason.UNAUTHORIZED)
         val cSession = OkHttpLiveSession(cProtocol = cProtocol)
         val cSocket = cClient.newWebSocket(cRequest, cSession.cListener)
         // OkHttp queues sends made before the handshake and flushes them in order, so the setup goes first even if
@@ -120,6 +116,19 @@ internal fun closeReason(iCode: Int): FailureReason? =
 /** Only an HTTP refusal of the handshake itself is sure to be about the credential. */
 internal fun handshakeReason(iHttpCode: Int?): FailureReason =
     if (iHttpCode == HTTP_UNAUTHORIZED || iHttpCode == HTTP_FORBIDDEN) FailureReason.UNAUTHORIZED else FailureReason.UNAVAILABLE
+
+/**
+ * The key goes in the `x-goog-api-key` header, the only way the docs show: auth keys ("AQ.", the only kind AI Studio
+ * creates since May 2026) are reported to fail as a `?key=` parameter, and a header keeps the key out of the URL.
+ * Null when the key holds characters a header cannot carry.
+ */
+internal fun liveRequest(sApiKey: String): Request? = try {
+    Request.Builder().url(ENDPOINT).header(API_KEY_HEADER, sApiKey).build()
+} catch (eCause: IllegalArgumentException) {
+    null
+}
+
+private const val API_KEY_HEADER = "x-goog-api-key"
 
 private const val ENDPOINT =
     "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
