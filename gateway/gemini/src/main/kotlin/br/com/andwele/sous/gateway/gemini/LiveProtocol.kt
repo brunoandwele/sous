@@ -3,6 +3,7 @@ package br.com.andwele.sous.gateway.gemini
 import br.com.andwele.sous.core.domain.voice.LiveEvent
 import br.com.andwele.sous.core.domain.voice.LiveSetup
 import br.com.andwele.sous.core.domain.voice.MIC_SAMPLE_RATE_HZ
+import br.com.andwele.sous.core.domain.voice.ToolParam
 import br.com.andwele.sous.core.domain.voice.ToolParamType
 import org.json.JSONArray
 import org.json.JSONException
@@ -103,30 +104,39 @@ internal class LiveProtocol(
         "functionDeclarations",
         JSONArray().apply {
             tSetup.lsTools.forEach { tTool ->
-                val cProperties = JSONObject()
-                tTool.lsParams.forEach { tParam ->
-                    cProperties.put(
-                        tParam.sName,
-                        JSONObject().put("type", tParam.enType.wireName()).put("description", tParam.sDescription),
-                    )
-                }
-                val cRequired = JSONArray().apply { tTool.lsParams.filter { it.blRequired }.forEach { put(it.sName) } }
                 put(
                     JSONObject()
                         .put("name", tTool.sName)
                         .put("description", tTool.sDescription)
-                        .put("parameters", JSONObject().put("type", "object").put("properties", cProperties).put("required", cRequired)),
+                        .put("parameters", objectSchema(tTool.lsParams)),
                 )
             }
         },
     )
 }
 
-private fun ToolParamType.wireName() = when (this) {
-    ToolParamType.INTEGER -> "integer"
-    ToolParamType.STRING -> "string"
+/** OpenAPI-style schema of one argument, nested as deep as the tool describes it. */
+private fun ToolParam.schema(): JSONObject = when (enType) {
+    ToolParamType.INTEGER -> JSONObject().put("type", "integer")
+    ToolParamType.STRING -> JSONObject().put("type", "string")
+    ToolParamType.ARRAY -> JSONObject().put("type", "array").apply { tItems?.let { put("items", it.schema()) } }
+    ToolParamType.OBJECT -> objectSchema(lsFields)
+}.put("description", sDescription)
+
+private fun objectSchema(lsFields: List<ToolParam>): JSONObject {
+    val cProperties = JSONObject().apply { lsFields.forEach { put(it.sName, it.schema()) } }
+    val cRequired = JSONArray().apply { lsFields.filter { it.blRequired }.forEach { put(it.sName) } }
+    return JSONObject().put("type", "object").put("properties", cProperties).put("required", cRequired)
 }
 
-private fun JSONObject.toMap(): Map<String, Any?> = keys().asSequence().associateWith { sKey ->
-    opt(sKey).takeUnless { it == JSONObject.NULL }
+private fun JSONObject.toMap(): Map<String, Any?> = keys().asSequence().associateWith { sKey -> opt(sKey).toPlain() }
+
+private fun JSONArray.toList(): List<Any?> = (0 until length()).map { iIndex -> opt(iIndex).toPlain() }
+
+/** org.json types never leave the gateway: callers see Map, List, String, numbers, Boolean and null. */
+private fun Any?.toPlain(): Any? = when (this) {
+    JSONObject.NULL, null -> null
+    is JSONObject -> toMap()
+    is JSONArray -> toList()
+    else -> this
 }

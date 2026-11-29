@@ -7,13 +7,19 @@ import kotlinx.coroutines.flow.Flow
 /** Spoken replies arrive as 24 kHz, mono, signed 16-bit little-endian PCM. */
 const val LIVE_OUTPUT_SAMPLE_RATE_HZ = 24_000
 
-enum class ToolParamType { INTEGER, STRING }
+enum class ToolParamType { INTEGER, STRING, ARRAY, OBJECT }
 
+/**
+ * One argument of a tool. An [ToolParamType.ARRAY] describes its elements in [tItems]; an [ToolParamType.OBJECT]
+ * lists its keys in [lsFields]. In a tool call they arrive as `List<Any?>` and `Map<String, Any?>`.
+ */
 data class ToolParam(
     val sName: String,
     val enType: ToolParamType,
     val sDescription: String,
     val blRequired: Boolean = true,
+    val tItems: ToolParam? = null,
+    val lsFields: List<ToolParam> = emptyList(),
 )
 
 /** A function the model may call during a conversation, such as starting a timer. */

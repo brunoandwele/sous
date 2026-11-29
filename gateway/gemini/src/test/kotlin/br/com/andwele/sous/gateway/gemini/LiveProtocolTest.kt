@@ -159,6 +159,55 @@ class LiveProtocolTest {
     }
 
     @Test
+    fun nestedToolArgsBecomeListsAndMaps() {
+        val lsEvents = cProtocol.parse(
+            """{"toolCall":{"functionCalls":[{"id":"c2","name":"show_recipe","args":""" +
+                """{"title":"Arroz","steps":[{"text":"Refogue","minutes":2},{"text":"Sirva","minutes":null}]}}]}}""",
+        )
+
+        val mpArgs = (lsEvents.single() as LiveEvent.ToolCall).mpArgs
+        assertEquals(
+            listOf(mapOf("text" to "Refogue", "minutes" to 2), mapOf("text" to "Sirva", "minutes" to null)),
+            mpArgs["steps"],
+        )
+    }
+
+    @Test
+    fun arraysAndObjectsDeclareTheirItemsAndFields() {
+        val tRecipe = ToolSpec(
+            sName = "show_recipe",
+            sDescription = "Shows a recipe.",
+            lsParams = listOf(
+                ToolParam(
+                    sName = "steps",
+                    enType = ToolParamType.ARRAY,
+                    sDescription = "Steps.",
+                    tItems = ToolParam(
+                        sName = "step",
+                        enType = ToolParamType.OBJECT,
+                        sDescription = "One step.",
+                        lsFields = listOf(
+                            ToolParam(sName = "text", enType = ToolParamType.STRING, sDescription = "What to do."),
+                            ToolParam(sName = "minutes", enType = ToolParamType.INTEGER, sDescription = "Time.", blRequired = false),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val cSteps = JSONObject(cProtocol.setup("m-1", LiveSetup(sSystemPrompt = "x", lsTools = listOf(tRecipe))))
+            .getJSONObject("setup").getJSONArray("tools").getJSONObject(0).getJSONArray("functionDeclarations")
+            .getJSONObject(0).getJSONObject("parameters").getJSONObject("properties").getJSONObject("steps")
+
+        assertEquals("array", cSteps.getString("type"))
+        val cStep = cSteps.getJSONObject("items")
+        assertEquals("object", cStep.getString("type"))
+        assertEquals("integer", cStep.getJSONObject("properties").getJSONObject("minutes").getString("type"))
+        assertEquals("text", cStep.getJSONArray("required").getString(0))
+        assertEquals(1, cStep.getJSONArray("required").length())
+    }
+
+    @Test
     fun aMalformedAudioPartIsDroppedAndTheRestKept() {
         val lsEvents = cProtocol.parse(
             """{"serverContent":{"modelTurn":{"parts":[{"inlineData":{"data":"!!!"}},{"inlineData":{"data":"AQID"}}]}}}""",
