@@ -7,9 +7,11 @@ import br.com.andwele.sous.core.domain.timer.TimerId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
@@ -52,6 +54,21 @@ class TimersState(
             started = SharingStarted.WhileSubscribed(stopTimeoutMillis = STOP_TIMEOUT_MS),
             initialValue = uiStateAt(flBoard.value, fnNowMs()),
         )
+
+    /**
+     * True while a finished timer waits for "Pronto". It does not depend on the screen and wakes once per timer
+     * end, not every second, so the app keeps it collected for the whole process to drive the alarm.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val flAnyDone: Flow<Boolean> = flBoard
+        .transformLatest { tBoard ->
+            while (true) {
+                val lNowMs = fnNowMs()
+                emit(tBoard.anyDone(lNowMs))
+                delay(tBoard.msUntilNextDone(lNowMs) ?: break)
+            }
+        }
+        .distinctUntilChanged()
 
     /** Everything here runs on the main thread, so reading and then writing the board cannot interleave. */
     fun start(lDurationMs: Long, sLabel: String? = null): StartResult {

@@ -76,4 +76,14 @@ class TimerBoardTest {
         assertNull(tBoth.tBoard.msUntilNextSecond(lNowMs = lFiveMinMs + 300))
         assertNull(TimerBoard().msUntilNextSecond(lNowMs = 0))
     }
+
+    @Test
+    fun theAlarmWakesWhenTheSoonestTimerEnds() {
+        val tLong = TimerBoard().started(lDurationMs = lFiveMinMs, lNowMs = 0)
+        val tShort = tLong.tBoard.started(lDurationMs = 60_000, lNowMs = 1_000)
+
+        assertEquals(51_000L, tShort.tBoard.msUntilNextDone(lNowMs = 10_000))
+        assertEquals(lFiveMinMs - 61_000, tShort.tBoard.msUntilNextDone(lNowMs = 61_000))
+        assertNull(tShort.tBoard.msUntilNextDone(lNowMs = lFiveMinMs))
+    }
 }

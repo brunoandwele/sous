@@ -81,4 +81,9 @@ data class TimerBoard(
             val lRest = tTimer.remainingMs(lNowMs) % 1_000
             if (lRest == 0L) 1_000L else lRest
         }
+
+    /** Milliseconds until the next running timer ends, or null when nothing is running. Drives the alarm. */
+    fun msUntilNextDone(lNowMs: Long): Long? = lsTimers
+        .filterNot { it.isDone(lNowMs) }
+        .minOfOrNull { it.lEndsAtMs - lNowMs }
 }
