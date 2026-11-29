@@ -24,5 +24,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // The microphone exists only on a device: these tests run on the tablet.
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.kotlinx.coroutines.test)
 }
