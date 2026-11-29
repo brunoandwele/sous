@@ -68,6 +68,10 @@ class VoiceController(
     private var sResumeHandle: String? = null
     private var lLastActiveMs = 0L
     private var blReady = false
+
+    // Search in Live sessions has no free quota: after a refusal Sous talks without it, and tries again later in
+    // case billing was turned on.
+    private var lSearchRefusedAtMs: Long? = null
     private var cTimeout: Job? = null
     private var cPlayback: Channel<ByteArray>? = null
     private var iQueued = 0
@@ -120,9 +124,13 @@ class VoiceController(
             while (blRetry) {
                 blRetry = false
                 val sHandle = sResumeHandle?.takeIf { fnNowMs() - lLastActiveMs < RESUME_WINDOW_MS }
+                val blSearch = tSetup.blWebSearch &&
+                    lSearchRefusedAtMs.let { it == null || fnNowMs() - it >= SEARCH_RETRY_MS }
                 val tOpening = tSetup.copy(
-                    sSystemPrompt = tSetup.sSystemPrompt + "\n" + fnDeviceContext(),
+                    sSystemPrompt = tSetup.sSystemPrompt + "\n" + fnDeviceContext() +
+                        if (tSetup.blWebSearch && !blSearch) NO_SEARCH_NOTE else "",
                     sResumeHandle = sHandle,
+                    blWebSearch = blSearch,
                 )
                 val cOpened = cLive.open(sKey, tOpening)
                 if (cOpened is Outcome.Failure) {
@@ -141,15 +149,22 @@ class VoiceController(
                     cOpen.flEvents.takeWhile { cEvent ->
                         if (cEvent is LiveEvent.Ended) {
                             cLogger.info("voice") {
-                                "event=live_ended reason=${cEvent.enReason} code=${cEvent.iCode} resumed=${sHandle != null}"
+                                "event=live_ended reason=${cEvent.enReason} code=${cEvent.iCode} " +
+                                    "resumed=${sHandle != null} search=$blSearch"
                             }
-                            // An expired or unknown handle is refused before the session starts: forget it and
-                            // start a new conversation once, instead of failing every tap for the next two hours.
-                            if (!blReady && sHandle != null && cEvent.enReason != null) {
-                                sResumeHandle = null
-                                blRetry = true
-                            } else {
-                                enNotice = cEvent.enReason?.let(::noticeFor)
+                            // A setup the service refuses fails before Ready. Shed the optional parts one at a time,
+                            // search first (no free quota), then the handle (expired), instead of failing every tap.
+                            val blSetupRefused = !blReady && cEvent.enReason == FailureReason.UNAVAILABLE
+                            when {
+                                blSetupRefused && blSearch -> {
+                                    lSearchRefusedAtMs = fnNowMs()
+                                    blRetry = true
+                                }
+                                blSetupRefused && sHandle != null -> {
+                                    sResumeHandle = null
+                                    blRetry = true
+                                }
+                                else -> enNotice = cEvent.enReason?.let(::noticeFor)
                             }
                         } else {
                             handle(cEvent, cOpen)
@@ -267,6 +282,13 @@ private const val LISTEN_TIMEOUT_MS = 15_000L
 
 /** The service keeps a handle for 2 h after the session ends; stop 10 min short of that to never send a dead one. */
 private const val RESUME_WINDOW_MS = 110L * 60 * 1_000
+
+/** After search is refused, try it again this much later. */
+private const val SEARCH_RETRY_MS = 60L * 60 * 1_000
+
+/** Keeps the model from promising a search it cannot make in this session. */
+private const val NO_SEARCH_NOTE =
+    "\nWeb search is not available right now: answer from what you know, and say so when the answer depends on today."
 
 /** The model has no clock: tell it when and where "today" is, so weather and opening hours come out right. */
 internal fun deviceContext(lNowMs: Long = System.currentTimeMillis(), cZone: TimeZone = TimeZone.getDefault()): String {

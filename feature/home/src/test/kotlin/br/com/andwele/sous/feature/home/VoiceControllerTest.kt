@@ -43,6 +43,7 @@ class VoiceControllerTest {
         sKey: String? = "k",
         lReadMs: Long = 0,
         cTools: VoiceTools = NoVoiceTools,
+        blWebSearch: Boolean = false,
     ) = VoiceController(
         cScope = backgroundScope,
         cDispatcher = StandardTestDispatcher(testScheduler),
@@ -58,7 +59,7 @@ class VoiceControllerTest {
         cSpeaker = cSpeaker,
         cLogger = SilentLogger,
         cTools = cTools,
-        tSetup = LiveSetup(sSystemPrompt = "P", lsTools = cTools.lsSpecs),
+        tSetup = LiveSetup(sSystemPrompt = "P", lsTools = cTools.lsSpecs, blWebSearch = blWebSearch),
         fnDeviceContext = { "CTX" },
         lListenTimeoutMs = 15_000,
         fnNowMs = { testScheduler.currentTime },
@@ -251,6 +252,39 @@ class VoiceControllerTest {
         runCurrent()
         assertEquals(3, iOpened)
         assertEquals(VoiceUiState(VoiceState.IDLE, VoiceNotice.UNAVAILABLE), cVoice.flUiState.value)
+    }
+
+    @Test
+    fun aRefusedSearchFallsBackToTalkingAndTriesSearchAgainLater() = runTest {
+        // A free tier key has no quota for search in Live sessions: the service closes with 1011 before setup.
+        val cVoice = controller(blWebSearch = true)
+        talkAndStop(cVoice, sHandle = "h-1")
+        cVoice.onTalk()
+        runCurrent()
+
+        cSession.emit(LiveEvent.Ended(enReason = FailureReason.UNAVAILABLE, iCode = 1011))
+        runCurrent()
+
+        // Search goes first and the conversation is kept.
+        assertEquals(listOf(true, true, false), lsSetups.map { it.blWebSearch })
+        assertEquals("h-1", lsSetups.last().sResumeHandle)
+        assertTrue(lsSetups.last().sSystemPrompt.contains("Web search is not available"))
+        cSession.emit(LiveEvent.Ready)
+        runCurrent()
+        assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
+
+        cVoice.onTalk()
+        runCurrent()
+        cVoice.onTalk()
+        runCurrent()
+        assertEquals(false, lsSetups.last().blWebSearch)
+
+        cVoice.onTalk()
+        runCurrent()
+        advanceTimeBy(61L * 60 * 1_000)
+        cVoice.onTalk()
+        runCurrent()
+        assertEquals(true, lsSetups.last().blWebSearch)
     }
 
     @Test
