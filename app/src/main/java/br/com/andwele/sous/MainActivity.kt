@@ -12,12 +12,8 @@ import androidx.navigation3.ui.NavDisplay
 import br.com.andwele.sous.core.domain.telemetry.info
 import br.com.andwele.sous.core.domain.telemetry.trace
 import br.com.andwele.sous.core.ui.SousTheme
-
-/**
- * Navigation keys. Plain objects: the back stack is not saved across process death yet, so the keys need no
- * serialization (rememberNavBackStack would require @Serializable NavKeys and the serialization plugin).
- */
-data object HomeKey
+import br.com.andwele.sous.feature.home.HomeKey
+import br.com.andwele.sous.feature.home.HomeScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,7 +23,7 @@ class MainActivity : ComponentActivity() {
             enableEdgeToEdge()
             setContent {
                 SousTheme {
-                    SousNavDisplay()
+                    SousNavDisplay(cContainer)
                 }
             }
         }
@@ -35,14 +31,18 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Each feature owns its key; this is the only place that maps keys to screens. Keys are plain objects: the back
+ * stack is not saved across process death yet, so they need no serialization.
+ */
 @Composable
-private fun SousNavDisplay() {
+private fun SousNavDisplay(cContainer: AppContainer) {
     val lsBackStack = remember { mutableStateListOf<Any>(HomeKey) }
     NavDisplay(
         backStack = lsBackStack,
         onBack = { lsBackStack.removeLastOrNull() },
         entryProvider = entryProvider {
-            entry<HomeKey> { HomeScreen() }
+            entry<HomeKey> { HomeScreen(cState = cContainer.cHomeState) }
         },
     )
 }
