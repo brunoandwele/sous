@@ -8,6 +8,9 @@
     <string name="settings_key_invalid">Isso não parece uma chave do Gemini. Ela começa com AQ. ou AIza.</string>
     <string name="settings_key_unavailable">O cofre do aparelho não respondeu. Tente de novo.</string>
     <string name="settings_key_hint">Crie a chave em aistudio.google.com com a sua conta, restrita à Gemini API. Ela fica cifrada só neste tablet.</string>
+    <string name="settings_search_key_label">Chave de pesquisa (Tavily)</string>
+    <string name="settings_search_key_invalid">Isso não parece uma chave do Tavily. Ela começa com tvly-.</string>
+    <string name="settings_search_key_hint">Opcional. Crie grátis em app.tavily.com: o Sous pesquisa na web e o Gemini resume. A pergunta falada vai para o Tavily.</string>
     <string name="settings_key_placeholder">Cole ou digite a chave</string>
     <string name="settings_key_save">Salvar</string>
     <string name="settings_key_clear">Apagar chave</string>

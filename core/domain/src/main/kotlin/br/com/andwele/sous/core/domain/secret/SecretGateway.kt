@@ -3,7 +3,7 @@ package br.com.andwele.sous.core.domain.secret
 import br.com.andwele.sous.core.domain.Outcome
 
 /** The secrets Sous keeps. Each one is typed on the device and never lives in the repository, the APK or a log. */
-enum class SecretName { GEMINI_API_KEY }
+enum class SecretName { GEMINI_API_KEY, TAVILY_API_KEY }
 
 /**
  * Keeps secrets encrypted on the device. Implementations live in `:gateway:keystore`.
