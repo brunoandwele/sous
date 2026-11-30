@@ -7,6 +7,7 @@ import android.os.SystemClock
 import br.com.andwele.sous.core.domain.Outcome
 import br.com.andwele.sous.core.domain.alarm.AlarmGateway
 import br.com.andwele.sous.core.domain.music.MusicGateway
+import br.com.andwele.sous.core.domain.music.musicHold
 import br.com.andwele.sous.core.domain.secret.SecretGateway
 import br.com.andwele.sous.core.domain.telemetry.LogLevel
 import br.com.andwele.sous.core.domain.telemetry.Logger
@@ -166,16 +167,16 @@ class AppContainer(
     }
 
     /**
-     * Only voice starts the radio, so this begins with the voice. The radio goes silent while Sous listens, thinks
-     * or speaks, so the mic does not hear it, and while an alarm rings, so the alarm is heard.
+     * Only voice starts the radio, so this begins with the voice. The radio steps down while Sous listens, thinks or
+     * speaks, so the cook still hears it under the voice, and goes silent while an alarm rings, so the alarm is heard.
      */
     private fun holdMusicWhileBusy(cVoice: VoiceController) {
         cAppScope.launch {
             combine(cVoice.flUiState, cTimersState.flAnyDone) { tUi, blAnyDone ->
-                tUi.enVoice != VoiceState.IDLE || blAnyDone
+                musicHold(blVoiceBusy = tUi.enVoice != VoiceState.IDLE, blAlarmRinging = blAnyDone)
             }
                 .distinctUntilChanged()
-                .collect { blHeld -> cMusic.hold(blHeld) }
+                .collect { enHold -> cMusic.hold(enHold) }
         }
     }
 

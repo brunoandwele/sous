@@ -17,6 +17,25 @@ interface MusicGateway {
     /** Stops the music. Stopping when nothing plays changes nothing. */
     fun stop(): Outcome<Unit>
 
-    /** Silences the music without stopping the stream, while Sous listens or speaks or an alarm rings. */
-    fun hold(blHeld: Boolean): Outcome<Unit>
+    /** Lowers or silences the music without stopping the stream; [MusicHold.NONE] gives the full volume back. */
+    fun hold(enHold: MusicHold): Outcome<Unit>
+}
+
+/** How far the music steps back for something else the cook has to hear. */
+enum class MusicHold {
+    /** Full volume. */
+    NONE,
+
+    /** Quieter but still playing, while Sous listens or speaks. */
+    DUCKED,
+
+    /** Silent, while an alarm rings, so the alarm is heard. */
+    SILENT,
+}
+
+/** An alarm wins over the voice: a ringing timer must be heard even mid-sentence. */
+fun musicHold(blVoiceBusy: Boolean, blAlarmRinging: Boolean): MusicHold = when {
+    blAlarmRinging -> MusicHold.SILENT
+    blVoiceBusy -> MusicHold.DUCKED
+    else -> MusicHold.NONE
 }
