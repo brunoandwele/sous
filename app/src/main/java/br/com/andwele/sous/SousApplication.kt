@@ -13,6 +13,7 @@ import br.com.andwele.sous.core.domain.telemetry.Tracer
 import br.com.andwele.sous.core.domain.telemetry.warn
 import br.com.andwele.sous.core.domain.voice.LiveGateway
 import br.com.andwele.sous.core.domain.voice.MicGateway
+import br.com.andwele.sous.core.domain.voice.SpeakerGateway
 import br.com.andwele.sous.core.telemetry.AndroidxTracer
 import br.com.andwele.sous.core.telemetry.CrashJournal
 import br.com.andwele.sous.core.telemetry.LogcatLogger
@@ -23,6 +24,7 @@ import br.com.andwele.sous.gateway.alarm.MediaPlayerAlarmGateway
 import br.com.andwele.sous.gateway.gemini.OkHttpLiveGateway
 import br.com.andwele.sous.gateway.keystore.KeystoreSecretGateway
 import br.com.andwele.sous.gateway.mic.AudioRecordMicGateway
+import br.com.andwele.sous.gateway.speaker.AudioTrackSpeakerGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -69,6 +71,8 @@ class AppContainer(
     val cMic: MicGateway by lazy { AudioRecordMicGateway() }
 
     val cLive: LiveGateway by lazy { OkHttpLiveGateway() }
+
+    val cSpeaker: SpeakerGateway by lazy { AudioTrackSpeakerGateway() }
 
     val cSettingsState by lazy { SettingsState(cScope = cAppScope, cSecrets = cSecrets) }
 

@@ -116,6 +116,7 @@ dependencies {
     implementation(project(":gateway:gemini"))
     implementation(project(":gateway:keystore"))
     implementation(project(":gateway:mic"))
+    implementation(project(":gateway:speaker"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
