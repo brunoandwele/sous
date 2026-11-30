@@ -9,7 +9,6 @@ import br.com.andwele.sous.core.domain.voice.ToolParamType
 import br.com.andwele.sous.core.domain.voice.ToolSpec
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 /**
  * Recipes on the screen by voice: the model sends the whole recipe once with show_recipe, then walks the cook
@@ -94,13 +93,12 @@ class RecipeVoiceTools(
     private fun servings(iServings: Int?): Map<String, Any?> {
         if (cDisplay.tShown == null) return toolRefusal("no_recipe_on_screen")
         if (iServings == null || iServings < 1) return toolRefusal("invalid_servings")
-        cDisplay.setServings(iServings)
-        return mapOf("status" to "ok", "servings" to iServings)
+        return mapOf("status" to "ok", "servings" to cDisplay.setServings(iServings))
     }
 
     private fun currentStep(): Map<String, Any?> {
         val tRecipe = cDisplay.tShown ?: return toolRefusal("no_recipe_on_screen")
-        val tStep = tRecipe.lsSteps[cDisplay.iCurrentStep]
+        val tStep = tRecipe.lsSteps.getOrNull(cDisplay.iCurrentStep) ?: return toolRefusal("no_recipe_on_screen")
         return mapOf(
             "status" to "ok",
             "step_number" to cDisplay.iCurrentStep + 1,
@@ -137,12 +135,6 @@ internal fun recipeOf(mpArgs: Map<String, Any?>): Recipe? {
         lsIngredients = lsIngredients,
         lsSteps = lsSteps,
     )
-}
-
-private fun Any?.asInt(): Int? = when (this) {
-    is Number -> toDouble().roundToInt()
-    is String -> trim().toDoubleOrNull()?.roundToInt()
-    else -> null
 }
 
 private fun toolRefusal(sReason: String): Map<String, Any?> = mapOf("status" to "error", "reason" to sReason)

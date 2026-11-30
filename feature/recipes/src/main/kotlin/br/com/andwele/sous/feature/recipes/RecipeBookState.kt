@@ -43,8 +43,13 @@ class RecipeBookState(private val cScope: CoroutineScope, private val cBook: Rec
         }
         flMutable.update { it.copy(lArmedId = null) }
         cScope.launch {
-            if (cBook.delete(lId) is Outcome.Success) {
-                flMutable.update { tOld -> tOld.copy(lsRecipes = tOld.lsRecipes.filterNot { it.lId == lId }) }
+            val cOutcome = cBook.delete(lId)
+            flMutable.update { tOld ->
+                when (cOutcome) {
+                    is Outcome.Success ->
+                        tOld.copy(lsRecipes = tOld.lsRecipes.filterNot { it.lId == lId }, blIsUnavailable = false)
+                    is Outcome.Failure -> tOld.copy(blIsUnavailable = true)
+                }
             }
         }
     }
