@@ -2,6 +2,7 @@ package br.com.andwele.sous.gateway.radio
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import br.com.andwele.sous.core.domain.Outcome
+import br.com.andwele.sous.core.domain.music.MusicHold
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -27,8 +28,10 @@ class RadioMusicGatewayTest {
         delay(5_000)
         withContext(Dispatchers.Main) {
             assertTrue(cGateway.blIsPlaying)
-            cGateway.hold(true)
-            assertTrue("held is muted, not paused", cGateway.blIsPlaying)
+            cGateway.hold(MusicHold.DUCKED)
+            assertTrue("ducked keeps playing", cGateway.blIsPlaying)
+            cGateway.hold(MusicHold.SILENT)
+            assertTrue("silent is muted, not paused", cGateway.blIsPlaying)
             cGateway.stop()
             assertFalse(cGateway.blIsPlaying)
         }

@@ -3,6 +3,7 @@ package br.com.andwele.sous.feature.home
 import br.com.andwele.sous.core.domain.FailureReason
 import br.com.andwele.sous.core.domain.Outcome
 import br.com.andwele.sous.core.domain.music.MusicGateway
+import br.com.andwele.sous.core.domain.music.MusicHold
 import br.com.andwele.sous.core.domain.search.SearchGateway
 import br.com.andwele.sous.core.domain.search.SearchResult
 import br.com.andwele.sous.core.domain.search.SearchSource
@@ -72,7 +73,7 @@ class KitchenToolsTest {
             return Outcome.Success(Unit)
         }
 
-        override fun hold(blHeld: Boolean): Outcome<Unit> = Outcome.Success(Unit)
+        override fun hold(enHold: MusicHold): Outcome<Unit> = Outcome.Success(Unit)
     }
 
     @Test

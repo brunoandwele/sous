@@ -5,6 +5,7 @@ import android.media.MediaPlayer
 import br.com.andwele.sous.core.domain.FailureReason
 import br.com.andwele.sous.core.domain.Outcome
 import br.com.andwele.sous.core.domain.music.MusicGateway
+import br.com.andwele.sous.core.domain.music.MusicHold
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -33,7 +34,7 @@ class RadioMusicGateway(
         .build(),
 ) : MusicGateway {
     private var cPlayer: MediaPlayer? = null
-    private var blHeld = false
+    private var enHold = MusicHold.NONE
 
     /** For the instrumented test: whether a stream is actually playing now. */
     internal val blIsPlaying: Boolean get() = cPlayer?.isPlaying == true
@@ -73,15 +74,15 @@ class RadioMusicGateway(
         return Outcome.Success(Unit)
     }
 
-    override fun hold(blHeld: Boolean): Outcome<Unit> {
-        this.blHeld = blHeld
+    override fun hold(enHold: MusicHold): Outcome<Unit> {
+        this.enHold = enHold
         applyVolume()
         return Outcome.Success(Unit)
     }
 
-    /** Muted rather than paused: a live stream paused for a minute often does not come back. */
+    /** Lowered rather than paused: a live stream paused for a minute often does not come back. */
     private fun applyVolume() {
-        val fVolume = if (blHeld) 0f else 1f
+        val fVolume = holdVolume(enHold)
         cPlayer?.setVolume(fVolume, fVolume)
     }
 
@@ -157,3 +158,15 @@ private const val USER_AGENT = "Sous"
 private const val CALL_TIMEOUT_SECONDS = 10L
 private const val MAX_STATIONS_TRIED = 3
 private const val PREPARE_TIMEOUT_MS = 8_000L
+
+/**
+ * Player volume for each hold. Ducked keeps the music audible under the voice. Whether the mic still hears it at
+ * this level has not been measured on the tablet.
+ */
+internal fun holdVolume(enHold: MusicHold): Float = when (enHold) {
+    MusicHold.NONE -> 1f
+    MusicHold.DUCKED -> DUCKED_VOLUME
+    MusicHold.SILENT -> 0f
+}
+
+private const val DUCKED_VOLUME = 0.15f
