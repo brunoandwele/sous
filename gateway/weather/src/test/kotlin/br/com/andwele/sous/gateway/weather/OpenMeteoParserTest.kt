@@ -8,16 +8,23 @@ class OpenMeteoParserTest {
 
     @Test
     fun theFirstMatchIsNamedWithStateAndCountry() {
-        val cPlace = OpenMeteoParser.place(GEOCODING_CAMPINAS)!!
+        val tPlace = OpenMeteoParser.place(GEOCODING_CAMPINAS)!!
 
-        assertEquals("Campinas, São Paulo, Brasil", cPlace.sName)
-        assertEquals(-22.90556, cPlace.dLatitude, 1e-6)
-        assertEquals(-47.06083, cPlace.dLongitude, 1e-6)
+        assertEquals("Campinas, São Paulo, Brasil", tPlace.sName)
+        assertEquals(-22.90556, tPlace.dLatitude, 1e-6)
+        assertEquals(-47.06083, tPlace.dLongitude, 1e-6)
     }
 
     @Test
     fun noMatchIsNull() {
         assertNull(OpenMeteoParser.place("""{"generationtime_ms":0.07}"""))
+    }
+
+    @Test
+    fun aPartTheServiceLeftNullIsNotSpoken() {
+        val sJson = GEOCODING_CAMPINAS.replace("\"admin1\":\"São Paulo\"", "\"admin1\":null")
+
+        assertEquals("Campinas, Brasil", OpenMeteoParser.place(sJson)?.sName)
     }
 
     @Test
