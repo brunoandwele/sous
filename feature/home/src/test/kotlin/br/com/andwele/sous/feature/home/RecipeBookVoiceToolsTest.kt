@@ -2,6 +2,7 @@ package br.com.andwele.sous.feature.home
 
 import br.com.andwele.sous.core.domain.FailureReason
 import br.com.andwele.sous.core.domain.Outcome
+import br.com.andwele.sous.core.domain.recipe.Ingredient
 import br.com.andwele.sous.core.domain.recipe.Recipe
 import br.com.andwele.sous.core.domain.recipe.RecipeBook
 import br.com.andwele.sous.core.domain.recipe.RecipeDisplay
@@ -51,13 +52,13 @@ class RecipeBookVoiceToolsTest {
 
         override fun previous(): Boolean = false
 
-        override fun setServings(iServings: Int) = Unit
+        override fun setServings(iServings: Int): Int = iServings
     }
 
     private fun recipe(sTitle: String) = Recipe(
         sTitle = sTitle,
         iServings = 6,
-        lsIngredients = emptyList(),
+        lsIngredients = listOf(Ingredient(sName = "feijão", sAmount = "500 g"), Ingredient(sName = "sal", sAmount = "")),
         lsSteps = listOf(RecipeStep(sText = "Cozinhe.", iMinutes = 90)),
     )
 
@@ -88,6 +89,11 @@ class RecipeBookVoiceToolsTest {
         assertEquals("shown", mpResult["status"])
         assertEquals(6, mpResult["servings"])
         assertEquals("Feijoada completa", cDisplay.tShown?.sTitle)
+        // A new session has never heard this recipe: it needs what to read aloud.
+        assertEquals(listOf("500 g feijão", "sal"), mpResult["ingredients"])
+        assertEquals(1, mpResult["step_number"])
+        assertEquals("Cozinhe.", mpResult["text"])
+        assertEquals(90, mpResult["minutes"])
     }
 
     @Test

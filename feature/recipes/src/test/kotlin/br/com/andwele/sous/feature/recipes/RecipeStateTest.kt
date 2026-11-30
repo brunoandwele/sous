@@ -99,4 +99,14 @@ class RecipeStateTest {
         cState.setImage(sForTitle = "Arroz", sUrl = "https://cdn.example/arroz.jpg")
         assertEquals("https://cdn.example/arroz.jpg", cState.tShown?.sImageUrl)
     }
+
+    @Test
+    fun anOddOrHugeQuantityIsNeverACrash() {
+        assertEquals("1,5 xícaras", scaledAmount("1,5/2 xícaras", 2.0))
+        assertEquals("6000000000 g", scaledAmount("3000000000 g", 2.0))
+        val sHuge = "9".repeat(400) + " g"
+        assertEquals(sHuge, scaledAmount(sHuge, 2.0))
+        val sBeyondLong = "9".repeat(30) + " g"
+        assertEquals(sBeyondLong, scaledAmount(sBeyondLong, 2.0))
+    }
 }

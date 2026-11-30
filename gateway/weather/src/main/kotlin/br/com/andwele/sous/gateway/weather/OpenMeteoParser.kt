@@ -12,7 +12,7 @@ internal data class Place(val sName: String, val dLatitude: Double, val dLongitu
 internal object OpenMeteoParser {
     fun place(sJson: String): Place? {
         val cFirst = JSONObject(sJson).optJSONArray("results")?.optJSONObject(0) ?: return null
-        val sName = listOf(cFirst.getString("name"), cFirst.optString("admin1"), cFirst.optString("country"))
+        val sName = listOf(cFirst.getString("name"), cFirst.text("admin1"), cFirst.text("country"))
             .filter { it.isNotEmpty() }
             .distinct()
             .joinToString(", ")
@@ -66,3 +66,6 @@ internal object OpenMeteoParser {
         else -> "unknown"
     }
 }
+
+/** On Android, optString turns a JSON null into the word "null". */
+private fun JSONObject.text(sKey: String): String = if (isNull(sKey)) "" else optString(sKey)

@@ -28,12 +28,12 @@ internal fun recipeOf(sJson: String): Recipe? = try {
         sTitle = cRoot.getString("title"),
         iServings = cRoot.optInt("servings", 1),
         lsIngredients = cRoot.optJSONArray("ingredients").objects().map { cItem ->
-            Ingredient(sName = cItem.getString("name"), sAmount = cItem.optString("amount"))
+            Ingredient(sName = cItem.getString("name"), sAmount = cItem.text("amount"))
         },
         lsSteps = cRoot.optJSONArray("steps").objects().map { cItem ->
             RecipeStep(sText = cItem.getString("text"), iMinutes = cItem.optInt("minutes", -1).takeIf { it >= 0 })
         },
-        sImageUrl = cRoot.optString("image").takeIf { it.isNotEmpty() },
+        sImageUrl = cRoot.text("image").takeIf { it.isNotEmpty() },
     )
 } catch (eBroken: JSONException) {
     null
@@ -44,6 +44,9 @@ internal fun titleKey(sTitle: String): String = Normalizer.normalize(sTitle.trim
     .replace(COMBINING_MARKS, "")
     .lowercase(Locale.ROOT)
     .replace(SPACES, " ")
+
+/** On Android, optString turns a JSON null into the word "null". */
+private fun JSONObject.text(sKey: String): String = if (isNull(sKey)) "" else optString(sKey)
 
 private fun JSONArray?.objects(): List<JSONObject> =
     if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
