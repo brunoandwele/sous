@@ -52,7 +52,12 @@ internal data class KeyCardModel(
 )
 
 @Composable
-fun SettingsScreen(cState: SettingsState, fnOnBack: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(
+    cState: SettingsState,
+    fnOnBack: () -> Unit,
+    fnOnOpenOtherHome: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     LaunchedEffect(cState) { cState.load() }
     val cGeminiStatus by cState.cGeminiKey.flKeyStatus.collectAsState()
     val cSearchStatus by cState.cSearchKey.flKeyStatus.collectAsState()
@@ -76,12 +81,18 @@ fun SettingsScreen(cState: SettingsState, fnOnBack: () -> Unit, modifier: Modifi
             ),
         ),
         fnOnBack = fnOnBack,
+        fnOnOpenOtherHome = fnOnOpenOtherHome,
         modifier = modifier,
     )
 }
 
 @Composable
-internal fun SettingsContent(lsCards: List<KeyCardModel>, fnOnBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SettingsContent(
+    lsCards: List<KeyCardModel>,
+    fnOnBack: () -> Unit,
+    fnOnOpenOtherHome: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val cColors = SousTheme.cColors
     Column(
         modifier = modifier
@@ -91,12 +102,18 @@ internal fun SettingsContent(lsCards: List<KeyCardModel>, fnOnBack: () -> Unit, 
             .padding(horizontal = SousSpacing.SCREEN_X, vertical = SousSpacing.SCREEN_Y),
         verticalArrangement = Arrangement.spacedBy(SousSpacing.GAP),
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SousSpacing.GAP),
+        ) {
             BasicText(
                 text = stringResource(R.string.settings_title),
                 style = SousTheme.cTypography.cTitle.copy(color = cColors.cInk),
                 modifier = Modifier.weight(1f),
             )
+            // The way out while Sous is the home screen: the system picker of home apps.
+            SousPill(sText = stringResource(R.string.settings_other_home), fnOnClick = fnOnOpenOtherHome)
             SousPill(sText = stringResource(R.string.settings_back), fnOnClick = fnOnBack)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(SousSpacing.GAP)) {
@@ -206,6 +223,7 @@ private fun SettingsContentPreview() {
                 ),
             ),
             fnOnBack = {},
+            fnOnOpenOtherHome = {},
         )
     }
 }
