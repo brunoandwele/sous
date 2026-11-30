@@ -16,5 +16,6 @@ interface RecipeDisplay {
 
     fun previous(): Boolean
 
-    fun setServings(iServings: Int)
+    /** The number the screen shows, which is [iServings] kept inside what it can scale to. */
+    fun setServings(iServings: Int): Int
 }

@@ -80,4 +80,14 @@ class RecipeStateTest {
         assertEquals("2 xícaras", scaledAmount("2 xícaras", 1.0))
         assertEquals("1/0 x", scaledAmount("1/0 x", 2.0))
     }
+
+    @Test
+    fun anOddOrHugeQuantityIsNeverACrash() {
+        assertEquals("1,5 xícaras", scaledAmount("1,5/2 xícaras", 2.0))
+        assertEquals("6000000000 g", scaledAmount("3000000000 g", 2.0))
+        val sHuge = "9".repeat(400) + " g"
+        assertEquals(sHuge, scaledAmount(sHuge, 2.0))
+        val sBeyondLong = "9".repeat(30) + " g"
+        assertEquals(sBeyondLong, scaledAmount(sBeyondLong, 2.0))
+    }
 }
