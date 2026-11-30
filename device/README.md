@@ -40,8 +40,10 @@ Rooted with Magisk v30.7 (last release with minSdk 23; v31+ needs Android 7).
   With a desktop Chrome UA, open.spotify.com renders fully (layout was broken on 95).
 - Logins inside a WebView: Google sign-in is refused ("browser may not be secure") and
   accounts.spotify.com email login fails ("Ops! Algo deu errado") with any UA. The same Spotify login
-  works in Chrome 95 → do OAuth in Chrome (custom-scheme redirect back to the app), keep WebView for
-  playback only (Spotify Web Playback SDK needs just the access token).
+  works in Chrome 95. An integrated Spotify player is not planned: Spotify documents only HTTPS or
+  `127.0.0.1` redirects, and its [developer policy](https://developer.spotify.com/policy) bars voice
+  control (III.3) and overlapping its audio with other audio (III.7). What remains is opening Spotify
+  in Chrome 95 by touch.
 
 ## Current state (2026-11-28)
 
@@ -82,5 +84,6 @@ Android 6.0 MRA58K denies `pm disable-user` to the shell, so removal uses `pm un
 - Time: tzdata 2015f — timezone is America/Fortaleza (UTC-3) to avoid the obsolete Brazilian DST.
   Use `ZoneId.of("America/Fortaleza")`-equivalent offsets or rely on the device default zone.
 - Official Spotify (Android 7+), Netflix (Android 9+) and YouTube apps no longer support Android 6.
-  Viable: SmartTube / own Media3 player for YouTube, librespot as a Spotify Connect receiver.
+  Viable: SmartTube / own Media3 player for YouTube. librespot (Spotify Connect receiver) is out: it needs
+  Premium and its own README calls the use "probably forbidden".
 - Charging from a computer USB port (~470 mA) loses against screen-on load: use a 2 A wall charger.
