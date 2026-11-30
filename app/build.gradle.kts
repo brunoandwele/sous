@@ -114,6 +114,7 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":gateway:alarm"))
     implementation(project(":gateway:keystore"))
+    implementation(project(":gateway:mic"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
