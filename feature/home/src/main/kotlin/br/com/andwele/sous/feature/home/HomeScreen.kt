@@ -30,11 +30,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import br.com.andwele.sous.core.domain.timer.TimerId
 import br.com.andwele.sous.core.ui.ClockText
+import br.com.andwele.sous.core.ui.SHARED_RECIPES
 import br.com.andwele.sous.core.ui.SousCard
 import br.com.andwele.sous.core.ui.SousSpacing
 import br.com.andwele.sous.core.ui.SousTheme
 import br.com.andwele.sous.core.ui.VoiceOrb
 import br.com.andwele.sous.core.ui.VoiceState
+import br.com.andwele.sous.core.ui.sousSharedBounds
 
 /** Navigation 3 key of this screen; only :app maps keys to screens. */
 data object HomeKey
@@ -119,6 +121,7 @@ internal fun HomeContent(
                 sTitle = stringResource(R.string.home_recipes_title),
                 sDetail = stringResource(R.string.home_recipes_example),
                 fnOnClick = fnOnOpenRecipes,
+                modifier = Modifier.sousSharedBounds(SHARED_RECIPES),
             )
             ActivityCard(
                 sLabel = stringResource(R.string.home_music_label),
@@ -203,13 +206,20 @@ private fun VoiceDock(tVoice: VoiceUiState, fnOnTalk: () -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.ActivityCard(sLabel: String, sTitle: String, sDetail: String, fnOnClick: (() -> Unit)? = null) {
+private fun ColumnScope.ActivityCard(
+    sLabel: String,
+    sTitle: String,
+    sDetail: String,
+    fnOnClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val cColors = SousTheme.cColors
     val cTypography = SousTheme.cTypography
     SousCard(
         modifier = Modifier
             .weight(1f)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .then(modifier),
         sOnClickLabel = if (fnOnClick != null) sTitle else null,
         fnOnClick = fnOnClick,
     ) {

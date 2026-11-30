@@ -27,10 +27,13 @@ import androidx.compose.ui.unit.dp
 import br.com.andwele.sous.core.domain.recipe.Recipe
 import br.com.andwele.sous.core.domain.recipe.RecipeStep
 import br.com.andwele.sous.core.domain.recipe.SavedRecipe
+import br.com.andwele.sous.core.ui.SHARED_RECIPES
 import br.com.andwele.sous.core.ui.SousCard
 import br.com.andwele.sous.core.ui.SousPill
 import br.com.andwele.sous.core.ui.SousSpacing
 import br.com.andwele.sous.core.ui.SousTheme
+import br.com.andwele.sous.core.ui.sharedRecipeKey
+import br.com.andwele.sous.core.ui.sousSharedBounds
 
 /** Navigation 3 key of this screen; only :app maps keys to screens. */
 data object RecipeBookKey
@@ -70,6 +73,8 @@ internal fun RecipeBookContent(
     Column(
         modifier = modifier
             .fillMaxSize()
+            // Grows out of the home card that opened it.
+            .sousSharedBounds(SHARED_RECIPES)
             .background(cColors.cBackground)
             .systemBarsPadding()
             .padding(horizontal = SousSpacing.SCREEN_X, vertical = SousSpacing.SCREEN_Y),
@@ -125,7 +130,8 @@ private fun BookCard(
     SousCard(
         modifier = modifier
             .fillMaxWidth()
-            .height(CARD_HEIGHT),
+            .height(CARD_HEIGHT)
+            .sousSharedBounds(sharedRecipeKey(tSaved.tRecipe.sTitle)),
         sOnClickLabel = stringResource(R.string.book_open),
         fnOnClick = fnOnOpen,
     ) {

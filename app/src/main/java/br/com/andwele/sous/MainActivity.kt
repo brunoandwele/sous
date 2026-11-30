@@ -13,11 +13,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -26,10 +30,13 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import br.com.andwele.sous.core.domain.Outcome
 import br.com.andwele.sous.core.domain.telemetry.info
 import br.com.andwele.sous.core.domain.telemetry.trace
+import br.com.andwele.sous.core.ui.LocalSousScreenScope
+import br.com.andwele.sous.core.ui.LocalSousSharedScope
 import br.com.andwele.sous.core.ui.SousTheme
 import br.com.andwele.sous.core.ui.sousPop
 import br.com.andwele.sous.core.ui.sousPush
@@ -99,48 +106,79 @@ private fun SousNavDisplay(cContainer: AppContainer) {
         }
     }
     val blAnimate = SousTheme.blAnimationsEnabled
+    SharedTransitionLayout {
+        CompositionLocalProvider(LocalSousSharedScope provides this) {
+            SousScreens(lsBackStack, cContainer, fnOnTalk, blAnimate, cSharedScope = this)
+        }
+    }
+}
+
+@Composable
+private fun SousScreens(
+    lsBackStack: SnapshotStateList<Any>,
+    cContainer: AppContainer,
+    fnOnTalk: () -> Unit,
+    blAnimate: Boolean,
+    cSharedScope: SharedTransitionScope,
+) {
+    val cContext = LocalContext.current
     NavDisplay(
         backStack = lsBackStack,
         onBack = { lsBackStack.popUnlessRoot() },
+        sharedTransitionScope = cSharedScope,
         transitionSpec = { sousPush(blAnimate) },
         popTransitionSpec = { sousPop(blAnimate) },
         predictivePopTransitionSpec = { sousPop(blAnimate) },
         entryProvider = entryProvider {
             entry<HomeKey> {
-                HomeScreen(
-                    cState = cContainer.cHomeState,
-                    cTimers = cContainer.cTimersState,
-                    cVoice = cContainer.cVoice,
-                    fnOnTalk = fnOnTalk,
-                    fnOnOpenSettings = { lsBackStack.add(SettingsKey) },
-                    fnOnOpenRecipes = { lsBackStack.add(RecipeBookKey) },
-                )
+                Screen {
+                    HomeScreen(
+                        cState = cContainer.cHomeState,
+                        cTimers = cContainer.cTimersState,
+                        cVoice = cContainer.cVoice,
+                        fnOnTalk = fnOnTalk,
+                        fnOnOpenSettings = { lsBackStack.add(SettingsKey) },
+                        fnOnOpenRecipes = { lsBackStack.add(RecipeBookKey) },
+                    )
+                }
             }
             entry<RecipeBookKey> {
-                RecipeBookScreen(
-                    cState = cContainer.cRecipeBookState,
-                    // Showing a recipe asks for its screen, which the open-request collector above pushes.
-                    fnOnOpen = cContainer.cRecipeState::show,
-                    fnOnBack = { lsBackStack.popUnlessRoot() },
-                )
+                Screen {
+                    RecipeBookScreen(
+                        cState = cContainer.cRecipeBookState,
+                        // Showing a recipe asks for its screen, which the open-request collector pushes.
+                        fnOnOpen = cContainer.cRecipeState::show,
+                        fnOnBack = { lsBackStack.popUnlessRoot() },
+                    )
+                }
             }
             entry<RecipeKey> {
-                RecipeScreen(
-                    cState = cContainer.cRecipeState,
-                    fnStartTimer = { lDurationMs, sLabel -> cContainer.cTimersState.start(lDurationMs, sLabel) },
-                    fnOnBack = { lsBackStack.popUnlessRoot() },
-                    fnPhoto = { sUrl -> rememberPhoto(cContainer.cPhotoLoader, sUrl) },
-                )
+                Screen {
+                    RecipeScreen(
+                        cState = cContainer.cRecipeState,
+                        fnStartTimer = { lDurationMs, sLabel -> cContainer.cTimersState.start(lDurationMs, sLabel) },
+                        fnOnBack = { lsBackStack.popUnlessRoot() },
+                        fnPhoto = { sUrl -> rememberPhoto(cContainer.cPhotoLoader, sUrl) },
+                    )
+                }
             }
             entry<SettingsKey> {
-                SettingsScreen(
-                    cState = cContainer.cSettingsState,
-                    fnOnBack = { lsBackStack.popUnlessRoot() },
-                    fnOnOpenOtherHome = { cContext.openHomeSettings() },
-                )
+                Screen {
+                    SettingsScreen(
+                        cState = cContainer.cSettingsState,
+                        fnOnBack = { lsBackStack.popUnlessRoot() },
+                        fnOnOpenOtherHome = { cContext.openHomeSettings() },
+                    )
+                }
             }
         },
     )
+}
+
+/** Hands the screen's own enter/exit animation to [sousSharedBounds] inside it. */
+@Composable
+private fun Screen(fnContent: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalSousScreenScope provides LocalNavAnimatedContentScope.current, content = fnContent)
 }
 
 /** The photo at [sUrl], decoded small off the main thread; null while it loads, when it fails or without a URL. */
