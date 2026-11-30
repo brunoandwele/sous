@@ -12,9 +12,9 @@ internal object TavilyParser {
         val lsSources = (0 until (cResults?.length() ?: 0)).mapNotNull { iIndex ->
             val cItem = cResults?.optJSONObject(iIndex) ?: return@mapNotNull null
             SearchSource(
-                sTitle = cItem.optString("title").clip(MAX_TITLE_CHARS),
-                sUrl = cItem.optString("url"),
-                sSnippet = cItem.optString("content").clip(MAX_SNIPPET_CHARS),
+                sTitle = cItem.text("title").clip(MAX_TITLE_CHARS),
+                sUrl = cItem.text("url"),
+                sSnippet = cItem.text("content").clip(MAX_SNIPPET_CHARS),
             )
         }
         val sAnswer = if (cRoot.isNull("answer")) null else cRoot.optString("answer").clip(MAX_ANSWER_CHARS)
@@ -23,7 +23,7 @@ internal object TavilyParser {
 
     /**
      * The first HTTPS photo in `images`, which holds plain URLs, or `{url, description}` objects when descriptions
-     * are asked for. Plain HTTP is skipped: Android blocks cleartext by default.
+     * are asked for. Plain HTTP is skipped by choice: Android 6 would allow it.
      */
     fun firstImage(sJson: String): String? {
         val cImages = JSONObject(sJson).optJSONArray("images") ?: return null
@@ -32,6 +32,9 @@ internal object TavilyParser {
             .firstOrNull { it.startsWith("https://") }
     }
 }
+
+/** On Android, optString turns a JSON null into the word "null". */
+private fun JSONObject.text(sKey: String): String = if (isNull(sKey)) "" else optString(sKey)
 
 /** Collapses whitespace and cuts at [iMax] characters, marking the cut with an ellipsis. */
 internal fun String.clip(iMax: Int): String {

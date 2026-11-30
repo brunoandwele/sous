@@ -35,8 +35,9 @@ class RecipeVoiceToolsTest {
             return true
         }
 
-        override fun setServings(iServings: Int) {
-            this.iServings = iServings
+        override fun setServings(iServings: Int): Int {
+            this.iServings = iServings.coerceAtMost(24)
+            return this.iServings
         }
     }
 
@@ -104,6 +105,37 @@ class RecipeVoiceToolsTest {
         assertEquals("invalid_servings", cTools.call("set_servings", mapOf("servings" to 0))["reason"])
         assertEquals("ok", cTools.call("set_servings", mapOf("servings" to "6"))["status"])
         assertEquals(6, cDisplay.iServings)
+    }
+
+    @Test
+    fun theVoiceSaysTheServingsTheScreenShows() = runTest {
+        val cTools = RecipeVoiceTools(FakeDisplay(), Dispatchers.Unconfined)
+        cTools.call("show_recipe", mpRice)
+
+        assertEquals(24, cTools.call("set_servings", mapOf("servings" to 50))["servings"])
+    }
+
+    @Test
+    fun aNumberThatIsNotUsableIsNeverACrash() = runTest {
+        val cTools = RecipeVoiceTools(FakeDisplay(), Dispatchers.Unconfined)
+        for (cOdd in listOf("NaN", "Infinity", Double.NaN, 1e300)) {
+            val mpOddRice = mpRice + mapOf("servings" to cOdd, "steps" to listOf(mapOf("text" to "Cozinhe.", "minutes" to cOdd)))
+            val mpShown = cTools.call("show_recipe", mpOddRice)
+
+            assertEquals("shown", mpShown["status"])
+            assertNull(mpShown["minutes"])
+            assertEquals("invalid_servings", cTools.call("set_servings", mapOf("servings" to cOdd))["reason"])
+        }
+    }
+
+    @Test
+    fun aRecipeThatReachedTheScreenWithoutStepsIsNotACrash() = runTest {
+        val cDisplay = object : RecipeDisplay by FakeDisplay() {
+            override val tShown = Recipe(sTitle = "A", iServings = 1, lsIngredients = emptyList(), lsSteps = emptyList())
+            override fun next() = true
+        }
+
+        assertEquals("error", RecipeVoiceTools(cDisplay, Dispatchers.Unconfined).call("next_step", emptyMap())["status"])
     }
 
     @Test

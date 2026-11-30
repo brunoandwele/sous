@@ -1,6 +1,7 @@
 package br.com.andwele.sous.feature.home
 
 import br.com.andwele.sous.core.domain.Outcome
+import br.com.andwele.sous.core.domain.recipe.Recipe
 import br.com.andwele.sous.core.domain.recipe.RecipeBook
 import br.com.andwele.sous.core.domain.recipe.RecipeDisplay
 import br.com.andwele.sous.core.domain.voice.ToolParam
@@ -61,12 +62,7 @@ class RecipeBookVoiceTools(
             is Outcome.Success -> {
                 val tSaved = cOutcome.cValue ?: return bookRefusal("recipe_not_saved")
                 withContext(cMainDispatcher) { cDisplay.show(tSaved.tRecipe) }
-                mapOf(
-                    "status" to "shown",
-                    "title" to tSaved.tRecipe.sTitle,
-                    "servings" to tSaved.tRecipe.iServings,
-                    "steps" to tSaved.tRecipe.lsSteps.size,
-                )
+                opened(tSaved.tRecipe)
             }
             is Outcome.Failure -> bookRefusal("book_unavailable")
         }
@@ -80,6 +76,19 @@ class RecipeBookVoiceTools(
         )
         is Outcome.Failure -> bookRefusal("book_unavailable")
     }
+}
+
+/** A new session knows nothing of a saved recipe: it gets the ingredients and the first step to read aloud. */
+private fun opened(tRecipe: Recipe): Map<String, Any?> {
+    val mpRecipe = mapOf(
+        "status" to "shown",
+        "title" to tRecipe.sTitle,
+        "servings" to tRecipe.iServings,
+        "steps" to tRecipe.lsSteps.size,
+        "ingredients" to tRecipe.lsIngredients.map { "${it.sAmount} ${it.sName}".trim() },
+    )
+    val tFirst = tRecipe.lsSteps.firstOrNull() ?: return mpRecipe
+    return mpRecipe + mapOf("step_number" to 1, "text" to tFirst.sText, "minutes" to tFirst.iMinutes)
 }
 
 private fun bookRefusal(sReason: String): Map<String, Any?> = mapOf("status" to "error", "reason" to sReason)

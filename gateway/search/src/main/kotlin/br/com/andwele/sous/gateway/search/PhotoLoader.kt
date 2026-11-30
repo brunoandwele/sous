@@ -22,11 +22,15 @@ class PhotoLoader(
     private val cClient: OkHttpClient = OkHttpClient.Builder()
         .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .cache(Cache(cCacheDir, CACHE_BYTES))
+        // Android 6 allows cleartext: an https address must not turn into http on the way.
+        .followSslRedirects(false)
         .build(),
 ) {
     suspend fun load(sUrl: String, iMaxSide: Int = MAX_SIDE_PX): Outcome<Bitmap> = withContext(Dispatchers.IO) {
-        val cRequest = Request.Builder().url(sUrl).build()
+        // sampleSize would never stop halving.
+        if (iMaxSide <= 0) return@withContext Outcome.Failure(FailureReason.UNKNOWN)
         try {
+            val cRequest = Request.Builder().url(sUrl).build()
             val baPhoto = cClient.newCall(cRequest).await().use { cResponse ->
                 val lLength = cResponse.body.contentLength()
                 if (!cResponse.isSuccessful || lLength > MAX_DOWNLOAD_BYTES) {
@@ -43,6 +47,9 @@ class PhotoLoader(
         } catch (eCause: IllegalArgumentException) {
             // OkHttp rejects a malformed URL this way; the URL came from a web search.
             Outcome.Failure(FailureReason.UNKNOWN)
+        } catch (eCause: OutOfMemoryError) {
+            // A photo is never worth the launcher: the 2 GB tablet shows the recipe without it.
+            Outcome.Failure(FailureReason.UNAVAILABLE)
         }
     }
 }

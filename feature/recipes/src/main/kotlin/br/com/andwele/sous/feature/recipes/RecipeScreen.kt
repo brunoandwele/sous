@@ -1,6 +1,8 @@
 package br.com.andwele.sous.feature.recipes
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -107,7 +110,7 @@ internal fun RecipeContent(
         Column(modifier = Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(SousSpacing.GAP)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicText(
-                    stringResource(R.string.recipe_step_of, tUi.iCurrentStep + 1, tRecipe.lsSteps.size),
+                    if (tRecipe.lsSteps.isEmpty()) "" else stringResource(R.string.recipe_step_of, tUi.iCurrentStep + 1, tRecipe.lsSteps.size),
                     style = cType.cLabel.copy(color = cColors.cSecondary),
                     modifier = Modifier.weight(1f),
                 )
@@ -116,7 +119,7 @@ internal fun RecipeContent(
             StepList(tRecipe = tRecipe, iCurrent = tUi.iCurrentStep, fnOnStep = fnOnStep, fnStartTimer = fnStartTimer, modifier = Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(SousSpacing.GAP)) {
                 SousPill(sText = stringResource(R.string.recipe_previous), fnOnClick = { fnOnStep(tUi.iCurrentStep - 1) })
-                val blLast = tUi.iCurrentStep == tRecipe.lsSteps.lastIndex
+                val blLast = tUi.iCurrentStep >= tRecipe.lsSteps.lastIndex
                 SousPill(
                     sText = stringResource(if (blLast) R.string.recipe_done else R.string.recipe_next),
                     blIsActive = true,
@@ -132,7 +135,10 @@ private fun StepList(tRecipe: Recipe, iCurrent: Int, fnOnStep: (Int) -> Unit, fn
     val cList = rememberLazyListState()
     val blAnimate = SousTheme.blAnimationsEnabled
     // The current step glides to the top, so the next instruction is always where the eye already is.
-    LaunchedEffect(iCurrent) { if (blAnimate) cList.animateScrollToItem(iCurrent) else cList.scrollToItem(iCurrent) }
+    LaunchedEffect(iCurrent) {
+        if (iCurrent !in tRecipe.lsSteps.indices) return@LaunchedEffect
+        if (blAnimate) cList.animateScrollToItem(iCurrent) else cList.scrollToItem(iCurrent)
+    }
     LazyColumn(state = cList, modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         itemsIndexed(tRecipe.lsSteps) { iIndex, tStep ->
             StepRow(
@@ -150,8 +156,9 @@ private fun StepList(tRecipe: Recipe, iCurrent: Int, fnOnStep: (Int) -> Unit, fn
 @Composable
 private fun StepRow(iNumber: Int, tStep: RecipeStep, blIsCurrent: Boolean, fnOnClick: () -> Unit, fnStartTimer: (Int) -> Unit, modifier: Modifier) {
     val cColors = SousTheme.cColors
-    val cStage by animateColorAsState(if (blIsCurrent) cColors.cStage else cColors.cBackground, SousMotion.screenSpring(), label = "stage")
-    val cInk by animateColorAsState(if (blIsCurrent) cColors.cInk else cColors.cSecondary, SousMotion.screenSpring(), label = "ink")
+    val cFade: AnimationSpec<Color> = if (SousTheme.blAnimationsEnabled) SousMotion.screenSpring() else snap()
+    val cStage by animateColorAsState(if (blIsCurrent) cColors.cStage else cColors.cBackground, cFade, label = "stage")
+    val cInk by animateColorAsState(if (blIsCurrent) cColors.cInk else cColors.cSecondary, cFade, label = "ink")
     Row(
         modifier = modifier
             .fillMaxWidth()

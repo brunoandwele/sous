@@ -45,10 +45,11 @@ class VoiceControllerTest {
         lReadMs: Long = 0,
         cTools: VoiceTools = NoVoiceTools,
         blWebSearch: Boolean = false,
+        cSecrets: SecretGateway = FakeSecrets(sKey = sKey, lReadMs = lReadMs),
     ) = VoiceController(
         cScope = backgroundScope,
         cDispatcher = StandardTestDispatcher(testScheduler),
-        cSecrets = FakeSecrets(sKey = sKey, lReadMs = lReadMs),
+        cSecrets = cSecrets,
         cMic = FakeMic(),
         cLive = object : LiveGateway {
             override fun open(sApiKey: String, tSetup: LiveSetup): Outcome<LiveSession> {
@@ -74,6 +75,16 @@ class VoiceControllerTest {
         runCurrent()
 
         assertEquals(VoiceUiState(VoiceState.IDLE, VoiceNotice.NO_KEY), cVoice.flUiState.value)
+    }
+
+    @Test
+    fun aKeystoreFailureShowsUnavailableNotNoKey() = runTest {
+        val cVoice = controller(cSecrets = BrokenSecrets)
+
+        cVoice.onTalk()
+        runCurrent()
+
+        assertEquals(VoiceUiState(VoiceState.IDLE, VoiceNotice.UNAVAILABLE), cVoice.flUiState.value)
     }
 
     @Test
@@ -141,6 +152,52 @@ class VoiceControllerTest {
         assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
         assertEquals(1, cSpeaker.iFlushed)
         assertEquals(1, cSpeaker.iWritten)
+    }
+
+    @Test
+    fun interruptingThenClosingDoesNotDropAudioOfTheNextSession() = runTest {
+        val cVoice = controller()
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Ready)
+        cSession.emit(LiveEvent.Audio(ByteArray(4)))
+        runCurrent()
+        // Cuts Sous off, then ends the conversation before the service says that reply is over.
+        cVoice.onTalk()
+        runCurrent()
+        cVoice.onTalk()
+        runCurrent()
+        val iWrittenBefore = cSpeaker.iWritten
+
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Ready)
+        cSession.emit(LiveEvent.Audio(ByteArray(4)))
+        advanceTimeBy(150)
+
+        assertEquals(VoiceState.SPEAKING, cVoice.flUiState.value.enVoice)
+        assertEquals(iWrittenBefore + 1, cSpeaker.iWritten)
+    }
+
+    @Test
+    fun aSessionThatEndsMidReplyDoesNotLeaveTheNextOneStuckInSpeaking() = runTest {
+        val cVoice = controller()
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Ready)
+        repeat(3) { cSession.emit(LiveEvent.Audio(ByteArray(4))) }
+        cSession.emit(LiveEvent.Ended(enReason = FailureReason.UNAVAILABLE, iCode = 1011))
+        runCurrent()
+        assertEquals(VoiceState.IDLE, cVoice.flUiState.value.enVoice)
+
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Ready)
+        cSession.emit(LiveEvent.Audio(ByteArray(4)))
+        cSession.emit(LiveEvent.TurnComplete)
+        advanceTimeBy(150)
+
+        assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
     }
 
     @Test
@@ -299,6 +356,37 @@ class VoiceControllerTest {
     }
 
     @Test
+    fun aFailedReconnectDoesNotExtendTheResumeWindow() = runTest {
+        val cVoice = controller()
+        talkAndStop(cVoice, sHandle = "h-1")
+        advanceTimeBy(100L * 60 * 1_000)
+        cVoice.onTalk()
+        runCurrent()
+        cVoice.onTalk()
+        runCurrent()
+
+        advanceTimeBy(20L * 60 * 1_000)
+        cVoice.onTalk()
+        runCurrent()
+
+        // 120 minutes after the conversation, the session that never got ready in between must not count as use.
+        assertEquals(listOf(null, "h-1", null), lsSetups.map { it.sResumeHandle })
+    }
+
+    @Test
+    fun aRetryClosesTheSessionItReplaces() = runTest {
+        val cVoice = controller()
+        talkAndStop(cVoice, sHandle = "h-1")
+        cVoice.onTalk()
+        runCurrent()
+
+        cSession.emit(LiveEvent.Ended(enReason = FailureReason.UNAVAILABLE, iCode = 1008))
+        runCurrent()
+
+        assertEquals(listOf(true, true, false), lsSessions.map { it.blClosed })
+    }
+
+    @Test
     fun aRefusedHandleRetriesOnceAsANewConversation() = runTest {
         val cVoice = controller()
         talkAndStop(cVoice, sHandle = "h-1")
@@ -439,6 +527,13 @@ private class FakeSecrets(private val sKey: String?, private val lReadMs: Long) 
         return Outcome.Success(sKey)
     }
 
+    override suspend fun write(enName: SecretName, sValue: String): Outcome<Unit> = Outcome.Success(Unit)
+    override suspend fun clear(enName: SecretName): Outcome<Unit> = Outcome.Success(Unit)
+}
+
+/** The keystore of the MT6580 can be unavailable right after a boot. */
+private object BrokenSecrets : SecretGateway {
+    override suspend fun read(enName: SecretName): Outcome<String?> = Outcome.Failure(FailureReason.UNAVAILABLE)
     override suspend fun write(enName: SecretName, sValue: String): Outcome<Unit> = Outcome.Success(Unit)
     override suspend fun clear(enName: SecretName): Outcome<Unit> = Outcome.Success(Unit)
 }
