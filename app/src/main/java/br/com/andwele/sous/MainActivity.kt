@@ -31,6 +31,8 @@ import br.com.andwele.sous.core.ui.sousPop
 import br.com.andwele.sous.core.ui.sousPush
 import br.com.andwele.sous.feature.home.HomeKey
 import br.com.andwele.sous.feature.home.HomeScreen
+import br.com.andwele.sous.feature.recipes.RecipeBookKey
+import br.com.andwele.sous.feature.recipes.RecipeBookScreen
 import br.com.andwele.sous.feature.recipes.RecipeKey
 import br.com.andwele.sous.feature.recipes.RecipeScreen
 import br.com.andwele.sous.feature.settings.SettingsKey
@@ -106,6 +108,15 @@ private fun SousNavDisplay(cContainer: AppContainer) {
                     cVoice = cContainer.cVoice,
                     fnOnTalk = fnOnTalk,
                     fnOnOpenSettings = { lsBackStack.add(SettingsKey) },
+                    fnOnOpenRecipes = { lsBackStack.add(RecipeBookKey) },
+                )
+            }
+            entry<RecipeBookKey> {
+                RecipeBookScreen(
+                    cState = cContainer.cRecipeBookState,
+                    // Showing a recipe asks for its screen, which the open-request collector above pushes.
+                    fnOnOpen = cContainer.cRecipeState::show,
+                    fnOnBack = { lsBackStack.popUnlessRoot() },
                 )
             }
             entry<RecipeKey> {

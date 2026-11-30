@@ -11,4 +11,12 @@
     <string name="recipe_fewer">Menos porções</string>
     <string name="recipe_more">Mais porções</string>
     <string name="recipe_empty">Peça uma receita ao Sous e ela aparece aqui.</string>
+    <string name="book_title">Receitas salvas</string>
+    <string name="book_open">Abrir receita</string>
+    <string name="book_delete">Apagar</string>
+    <string name="book_delete_confirm">Apagar mesmo?</string>
+    <string name="book_meta_time">%1$d porções · %2$d min</string>
+    <string name="book_empty">Nenhuma receita salva ainda</string>
+    <string name="book_unavailable">Não deu para ler as receitas agora</string>
+    <string name="book_example">“Sous, salva essa receita”</string>
 </resources>

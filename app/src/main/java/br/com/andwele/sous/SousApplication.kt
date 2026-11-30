@@ -27,6 +27,7 @@ import br.com.andwele.sous.feature.home.RecipeVoiceTools
 import br.com.andwele.sous.feature.home.TimersState
 import br.com.andwele.sous.feature.home.VoiceController
 import br.com.andwele.sous.feature.home.VoiceToolGroup
+import br.com.andwele.sous.feature.recipes.RecipeBookState
 import br.com.andwele.sous.feature.recipes.RecipeState
 import br.com.andwele.sous.feature.settings.SettingsState
 import br.com.andwele.sous.gateway.alarm.MediaPlayerAlarmGateway
@@ -98,6 +99,8 @@ class AppContainer(
 
     /** Recipes are not secrets: they live in the regular database directory and may go to a backup. */
     val cRecipeBook: RecipeBook by lazy { SqliteRecipeBook(cContext = cAppContext) }
+
+    val cRecipeBookState by lazy { RecipeBookState(cScope = cAppScope, cBook = cRecipeBook) }
 
     // One coroutine at a time: VoiceController keeps its state unsynchronized. Off the main thread, because each
     // mic frame is Base64-encoded into JSON ten times a second.
