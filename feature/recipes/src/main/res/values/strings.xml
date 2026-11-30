@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="recipe_back">Voltar</string>
+    <string name="recipe_ingredients">Ingredientes</string>
+    <string name="recipe_step_of">Passo %1$d de %2$d</string>
+    <string name="recipe_previous">Anterior</string>
+    <string name="recipe_next">Próximo</string>
+    <string name="recipe_done">Pronto</string>
+    <string name="recipe_timer">Timer %1$d min</string>
+    <string name="recipe_servings">%1$d porções</string>
+    <string name="recipe_fewer">Menos porções</string>
+    <string name="recipe_more">Mais porções</string>
+    <string name="recipe_empty">Peça uma receita ao Sous e ela aparece aqui.</string>
+</resources>
