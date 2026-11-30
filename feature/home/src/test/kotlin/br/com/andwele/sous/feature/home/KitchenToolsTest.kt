@@ -2,6 +2,7 @@ package br.com.andwele.sous.feature.home
 
 import br.com.andwele.sous.core.domain.FailureReason
 import br.com.andwele.sous.core.domain.Outcome
+import br.com.andwele.sous.core.domain.music.MusicGateway
 import br.com.andwele.sous.core.domain.search.SearchGateway
 import br.com.andwele.sous.core.domain.search.SearchResult
 import br.com.andwele.sous.core.domain.search.SearchSource
@@ -26,6 +27,7 @@ class KitchenToolsTest {
     private fun TestScope.tools(
         cWeather: WeatherGateway? = null,
         cSearch: SearchGateway? = null,
+        cMusic: MusicGateway? = null,
     ): Pair<KitchenTools, TimersState> {
         val cTimers = TimersState(cScope = backgroundScope, fnNowMs = { testScheduler.currentTime })
         val cTools = KitchenTools(
@@ -33,6 +35,7 @@ class KitchenToolsTest {
             cMainDispatcher = StandardTestDispatcher(testScheduler),
             cWeather = cWeather,
             cSearch = cSearch,
+            cMusic = cMusic,
         )
         return cTools to cTimers
     }
@@ -55,15 +58,33 @@ class KitchenToolsTest {
         }
     }
 
+    private class FakeMusic(private val cPlayed: Outcome<String?>) : MusicGateway {
+        val lsAsked = mutableListOf<String>()
+        var iStops = 0
+
+        override suspend fun play(sQuery: String): Outcome<String?> {
+            lsAsked += sQuery
+            return cPlayed
+        }
+
+        override fun stop(): Outcome<Unit> {
+            iStops++
+            return Outcome.Success(Unit)
+        }
+
+        override fun hold(blHeld: Boolean): Outcome<Unit> = Outcome.Success(Unit)
+    }
+
     @Test
     fun everyDeclaredToolIsHandled() = runTest {
         val (cTools, _) = tools(
             cWeather = FakeWeather(Outcome.Success(null)),
             cSearch = FakeSearch(Outcome.Success(SearchResult(sAnswer = null, lsSources = emptyList()))),
+            cMusic = FakeMusic(Outcome.Success(null)),
         )
 
         cTools.lsSpecs.forEach { tSpec ->
-            val mpArgs = mapOf("minutes" to 1, "timer_id" to 1, "place" to "X", "question" to "Q")
+            val mpArgs = mapOf("minutes" to 1, "timer_id" to 1, "place" to "X", "question" to "Q", "query" to "mpb")
             val mpResult = cTools.call(sName = tSpec.sName, mpArgs = mpArgs)
             assertTrue(tSpec.sName, mpResult["reason"] != "unknown_tool")
         }
@@ -270,5 +291,36 @@ class KitchenToolsTest {
         assertEquals("search_key_missing_or_refused", cNoKey.call("web_search", mapOf("question" to "q"))["reason"])
         assertEquals("question_missing", cNoKey.call("web_search", mapOf("question" to " "))["reason"])
         assertEquals("search_unavailable", cOffline.call("web_search", mapOf("question" to "q"))["reason"])
+    }
+
+    @Test
+    fun theMusicToolsExistOnlyWithAGateway() = runTest {
+        assertFalse(tools().first.lsSpecs.any { it.sName == "play_music" || it.sName == "stop_music" })
+        val lsNames = tools(cMusic = FakeMusic(Outcome.Success(null))).first.lsSpecs.map { it.sName }
+        assertTrue(lsNames.containsAll(listOf("play_music", "stop_music")))
+    }
+
+    @Test
+    fun playsTheStationTheGatewayFoundAndStopsIt() = runTest {
+        val cMusic = FakeMusic(Outcome.Success("Rádio MPB FM"))
+        val (cTools, _) = tools(cMusic = cMusic)
+
+        val mpPlayed = cTools.call("play_music", mapOf("query" to " mpb "))
+        val mpStopped = cTools.call("stop_music", emptyMap())
+
+        assertEquals(listOf("mpb"), cMusic.lsAsked)
+        assertEquals(mapOf("status" to "playing", "station" to "Rádio MPB FM"), mpPlayed)
+        assertEquals("stopped", mpStopped["status"])
+        assertEquals(1, cMusic.iStops)
+    }
+
+    @Test
+    fun musicRefusalsSayWhy() = runTest {
+        val cNothing = tools(cMusic = FakeMusic(Outcome.Success(null))).first
+        val cOffline = tools(cMusic = FakeMusic(Outcome.Failure(FailureReason.UNAVAILABLE))).first
+
+        assertEquals("no_station_found", cNothing.call("play_music", mapOf("query" to "xyzzy"))["reason"])
+        assertEquals("query_missing", cNothing.call("play_music", mapOf("query" to " "))["reason"])
+        assertEquals("radio_unavailable", cOffline.call("play_music", mapOf("query" to "jazz"))["reason"])
     }
 }

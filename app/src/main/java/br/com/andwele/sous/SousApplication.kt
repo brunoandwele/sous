@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import br.com.andwele.sous.core.domain.Outcome
 import br.com.andwele.sous.core.domain.alarm.AlarmGateway
+import br.com.andwele.sous.core.domain.music.MusicGateway
 import br.com.andwele.sous.core.domain.secret.SecretGateway
 import br.com.andwele.sous.core.domain.telemetry.LogLevel
 import br.com.andwele.sous.core.domain.telemetry.Logger
@@ -17,6 +18,7 @@ import br.com.andwele.sous.core.domain.voice.SpeakerGateway
 import br.com.andwele.sous.core.telemetry.AndroidxTracer
 import br.com.andwele.sous.core.telemetry.CrashJournal
 import br.com.andwele.sous.core.telemetry.LogcatLogger
+import br.com.andwele.sous.core.ui.VoiceState
 import br.com.andwele.sous.feature.home.HomeState
 import br.com.andwele.sous.feature.home.KitchenTools
 import br.com.andwele.sous.feature.home.TimersState
@@ -26,12 +28,15 @@ import br.com.andwele.sous.gateway.alarm.MediaPlayerAlarmGateway
 import br.com.andwele.sous.gateway.gemini.OkHttpLiveGateway
 import br.com.andwele.sous.gateway.keystore.KeystoreSecretGateway
 import br.com.andwele.sous.gateway.mic.AudioRecordMicGateway
+import br.com.andwele.sous.gateway.radio.RadioMusicGateway
 import br.com.andwele.sous.gateway.speaker.AudioTrackSpeakerGateway
 import br.com.andwele.sous.gateway.search.TavilySearchGateway
 import br.com.andwele.sous.gateway.weather.OpenMeteoWeatherGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
@@ -80,6 +85,8 @@ class AppContainer(
 
     val cSettingsState by lazy { SettingsState(cScope = cAppScope, cSecrets = cSecrets) }
 
+    private val cMusic: MusicGateway by lazy { RadioMusicGateway() }
+
     // One coroutine at a time: VoiceController keeps its state unsynchronized. Off the main thread, because each
     // mic frame is Base64-encoded into JSON ten times a second.
     val cVoice by lazy {
@@ -96,8 +103,23 @@ class AppContainer(
                 cMainDispatcher = Dispatchers.Main.immediate,
                 cWeather = OpenMeteoWeatherGateway(),
                 cSearch = TavilySearchGateway(cSecrets = cSecrets),
+                cMusic = cMusic,
             ),
-        )
+        ).also(::holdMusicWhileBusy)
+    }
+
+    /**
+     * Only voice starts the radio, so this begins with the voice. The radio goes silent while Sous listens, thinks
+     * or speaks, so the mic does not hear it, and while an alarm rings, so the alarm is heard.
+     */
+    private fun holdMusicWhileBusy(cVoice: VoiceController) {
+        cAppScope.launch {
+            combine(cVoice.flUiState, cTimersState.flAnyDone) { tUi, blAnyDone ->
+                tUi.enVoice != VoiceState.IDLE || blAnyDone
+            }
+                .distinctUntilChanged()
+                .collect { blHeld -> cMusic.hold(blHeld) }
+        }
     }
 
     /**
