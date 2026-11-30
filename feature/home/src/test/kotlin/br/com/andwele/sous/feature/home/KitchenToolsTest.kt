@@ -1,29 +1,50 @@
 package br.com.andwele.sous.feature.home
 
+import br.com.andwele.sous.core.domain.FailureReason
+import br.com.andwele.sous.core.domain.Outcome
 import br.com.andwele.sous.core.domain.timer.MAX_TIMERS
+import br.com.andwele.sous.core.domain.weather.WeatherDay
+import br.com.andwele.sous.core.domain.weather.WeatherGateway
+import br.com.andwele.sous.core.domain.weather.WeatherNow
+import br.com.andwele.sous.core.domain.weather.WeatherReport
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class KitchenToolsTest {
 
-    private fun TestScope.tools(): Pair<KitchenTools, TimersState> {
+    private fun TestScope.tools(cWeather: WeatherGateway? = null): Pair<KitchenTools, TimersState> {
         val cTimers = TimersState(cScope = backgroundScope, fnNowMs = { testScheduler.currentTime })
-        return KitchenTools(cTimers = cTimers, cMainDispatcher = StandardTestDispatcher(testScheduler)) to cTimers
+        val cTools = KitchenTools(
+            cTimers = cTimers,
+            cMainDispatcher = StandardTestDispatcher(testScheduler),
+            cWeather = cWeather,
+        )
+        return cTools to cTimers
+    }
+
+    private class FakeWeather(private val cOutcome: Outcome<WeatherReport?>) : WeatherGateway {
+        val lsAsked = mutableListOf<String>()
+
+        override suspend fun forecast(sPlace: String): Outcome<WeatherReport?> {
+            lsAsked += sPlace
+            return cOutcome
+        }
     }
 
     @Test
     fun everyDeclaredToolIsHandled() = runTest {
-        val (cTools, _) = tools()
+        val (cTools, _) = tools(cWeather = FakeWeather(Outcome.Success(null)))
 
         cTools.lsSpecs.forEach { tSpec ->
-            val mpResult = cTools.call(sName = tSpec.sName, mpArgs = mapOf("minutes" to 1, "timer_id" to 1))
+            val mpResult = cTools.call(sName = tSpec.sName, mpArgs = mapOf("minutes" to 1, "timer_id" to 1, "place" to "X"))
             assertTrue(tSpec.sName, mpResult["reason"] != "unknown_tool")
         }
     }
@@ -147,5 +168,46 @@ class KitchenToolsTest {
 
         assertEquals("error", mpResult["status"])
         assertEquals("unknown_tool", mpResult["reason"])
+    }
+
+    @Test
+    fun theWeatherToolExistsOnlyWithAGateway() = runTest {
+        assertFalse(tools().first.lsSpecs.any { it.sName == "get_weather" })
+        assertEquals("unknown_tool", tools().first.call("get_weather", mapOf("place" to "Campinas"))["reason"])
+        assertTrue(tools(cWeather = FakeWeather(Outcome.Success(null))).first.lsSpecs.any { it.sName == "get_weather" })
+    }
+
+    @Test
+    fun theWeatherComesBackForTheModelToSay() = runTest {
+        val tReport = WeatherReport(
+            sPlace = "Campinas, São Paulo, Brasil",
+            tNow = WeatherNow(fTemperatureC = 22.4f, fFeelsLikeC = 25.8f, sCondition = "rain showers"),
+            lsDays = listOf(
+                WeatherDay(sDate = "2026-11-30", fMinC = 19.3f, fMaxC = 28.2f, iRainChancePercent = 100, sCondition = "thunderstorm"),
+            ),
+        )
+        val cWeather = FakeWeather(Outcome.Success(tReport))
+        val (cTools, _) = tools(cWeather = cWeather)
+
+        val mpResult = cTools.call("get_weather", mapOf("place" to " Campinas "))
+
+        assertEquals(listOf("Campinas"), cWeather.lsAsked)
+        assertEquals("ok", mpResult["status"])
+        assertEquals("Campinas, São Paulo, Brasil", mpResult["place"])
+        assertEquals(22.4f, (mpResult["now"] as Map<*, *>)["temperature_c"])
+        val mpDay = (mpResult["days"] as List<*>).single() as Map<*, *>
+        assertEquals("2026-11-30", mpDay["date"])
+        assertEquals(100, mpDay["rain_chance_percent"])
+        assertEquals("thunderstorm", mpDay["condition"])
+    }
+
+    @Test
+    fun weatherRefusalsSayWhy() = runTest {
+        val cNotFound = tools(cWeather = FakeWeather(Outcome.Success(null))).first
+        val cOffline = tools(cWeather = FakeWeather(Outcome.Failure(FailureReason.UNAVAILABLE))).first
+
+        assertEquals("place_not_found", cNotFound.call("get_weather", mapOf("place" to "Xyzzy"))["reason"])
+        assertEquals("place_missing", cNotFound.call("get_weather", mapOf("place" to "  "))["reason"])
+        assertEquals("weather_unavailable", cOffline.call("get_weather", mapOf("place" to "Campinas"))["reason"])
     }
 }

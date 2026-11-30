@@ -1,5 +1,6 @@
 package br.com.andwele.sous.feature.home
 
+import br.com.andwele.sous.core.domain.Outcome
 import br.com.andwele.sous.core.domain.timer.MAX_DURATION_MS
 import br.com.andwele.sous.core.domain.timer.MAX_TIMERS
 import br.com.andwele.sous.core.domain.timer.MIN_DURATION_MS
@@ -7,6 +8,8 @@ import br.com.andwele.sous.core.domain.timer.StartResult
 import br.com.andwele.sous.core.domain.voice.ToolParam
 import br.com.andwele.sous.core.domain.voice.ToolParamType
 import br.com.andwele.sous.core.domain.voice.ToolSpec
+import br.com.andwele.sous.core.domain.weather.WeatherGateway
+import br.com.andwele.sous.core.domain.weather.WeatherReport
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -27,14 +30,16 @@ object NoVoiceTools : VoiceTools {
 }
 
 /**
- * The home's timers, by voice. [TimersState] is confined to the main thread, so every call hops to
- * [cMainDispatcher]. Ids are the same the card uses, so "cancela o do arroz" works after a list.
+ * The home's timers and the weather, by voice. [TimersState] is confined to the main thread, so every timer call
+ * hops to [cMainDispatcher]. Ids are the same the card uses, so "cancela o do arroz" works after a list.
+ * Without [cWeather] the weather tool is not declared at all.
  */
 class KitchenTools(
     private val cTimers: TimersState,
     private val cMainDispatcher: CoroutineDispatcher,
+    private val cWeather: WeatherGateway? = null,
 ) : VoiceTools {
-    override val lsSpecs: List<ToolSpec> = listOf(
+    private val lsTimerSpecs: List<ToolSpec> = listOf(
         ToolSpec(
             sName = START_TIMER,
             sDescription = "Starts a kitchen timer on the tablet. Give the duration in any mix of hours, minutes and " +
@@ -68,8 +73,24 @@ class KitchenTools(
         ),
     )
 
-    override suspend fun call(sName: String, mpArgs: Map<String, Any?>): Map<String, Any?> =
-        withContext(cMainDispatcher) {
+    private val tWeatherSpec = ToolSpec(
+        sName = GET_WEATHER,
+        sDescription = "Gets the current weather and the forecast for today and the next two days in a city. " +
+            "Temperatures are in degrees Celsius.",
+        lsParams = listOf(
+            ToolParam(
+                sName = ARG_PLACE,
+                enType = ToolParamType.STRING,
+                sDescription = "The city name, such as \"Campinas\".",
+            ),
+        ),
+    )
+
+    override val lsSpecs: List<ToolSpec> = if (cWeather == null) lsTimerSpecs else lsTimerSpecs + tWeatherSpec
+
+    override suspend fun call(sName: String, mpArgs: Map<String, Any?>): Map<String, Any?> = when (sName) {
+        GET_WEATHER -> weather(mpArgs[ARG_PLACE] as? String)
+        else -> withContext(cMainDispatcher) {
             when (sName) {
                 START_TIMER -> start(mpArgs)
                 LIST_TIMERS -> mapOf("status" to "ok", "timers" to cTimers.list().map { it.toResult() })
@@ -78,6 +99,17 @@ class KitchenTools(
                 else -> refusal(REASON_UNKNOWN_TOOL)
             }
         }
+    }
+
+    /** Network work, so it stays off the main thread; the gateway picks its own dispatcher. */
+    private suspend fun weather(sPlace: String?): Map<String, Any?> {
+        val cGateway = cWeather ?: return refusal(REASON_UNKNOWN_TOOL)
+        val sCity = sPlace?.trim()?.takeIf { it.isNotEmpty() } ?: return refusal("place_missing")
+        return when (val cOutcome = cGateway.forecast(sCity)) {
+            is Outcome.Success -> cOutcome.cValue?.toResult() ?: refusal("place_not_found")
+            is Outcome.Failure -> refusal("weather_unavailable")
+        }
+    }
 
     private fun start(mpArgs: Map<String, Any?>): Map<String, Any?> {
         val lsParts = listOf(
@@ -123,6 +155,25 @@ private fun TimerInfo.toResult(): Map<String, Any?> = mapOf(
     "done" to blIsDone,
 )
 
+private fun WeatherReport.toResult(): Map<String, Any?> = mapOf(
+    "status" to "ok",
+    "place" to sPlace,
+    "now" to mapOf(
+        "temperature_c" to tNow.fTemperatureC,
+        "feels_like_c" to tNow.fFeelsLikeC,
+        "condition" to tNow.sCondition,
+    ),
+    "days" to lsDays.map { tDay ->
+        mapOf(
+            "date" to tDay.sDate,
+            "min_c" to tDay.fMinC,
+            "max_c" to tDay.fMaxC,
+            "rain_chance_percent" to tDay.iRainChancePercent,
+            "condition" to tDay.sCondition,
+        )
+    },
+)
+
 private fun invalidDuration(): Map<String, Any?> = refusal("invalid_duration") + mapOf(
     "min_seconds" to MIN_DURATION_MS / 1_000,
     "max_seconds" to MAX_DURATION_MS / 1_000,
@@ -152,4 +203,6 @@ private const val ARG_MINUTES = "minutes"
 private const val ARG_SECONDS = "seconds"
 private const val ARG_LABEL = "label"
 private const val ARG_TIMER_ID = "timer_id"
+private const val GET_WEATHER = "get_weather"
+private const val ARG_PLACE = "place"
 private const val REASON_UNKNOWN_TOOL = "unknown_tool"

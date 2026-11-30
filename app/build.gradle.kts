@@ -117,6 +117,7 @@ dependencies {
     implementation(project(":gateway:keystore"))
     implementation(project(":gateway:mic"))
     implementation(project(":gateway:speaker"))
+    implementation(project(":gateway:weather"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
