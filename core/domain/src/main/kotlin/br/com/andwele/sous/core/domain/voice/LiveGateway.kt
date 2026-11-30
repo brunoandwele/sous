@@ -19,8 +19,16 @@ data class ToolParam(
 /** A function the model may call during a conversation, such as starting a timer. */
 data class ToolSpec(val sName: String, val sDescription: String, val lsParams: List<ToolParam>)
 
-/** How the conversation starts: who Sous is and what it can do. */
-data class LiveSetup(val sSystemPrompt: String, val lsTools: List<ToolSpec>)
+/**
+ * How the conversation starts: who Sous is and what it can do. [sResumeHandle] continues an earlier conversation
+ * with everything said in it; null starts a new one. [blWebSearch] lets the model search the web on its own.
+ */
+data class LiveSetup(
+    val sSystemPrompt: String,
+    val lsTools: List<ToolSpec>,
+    val sResumeHandle: String? = null,
+    val blWebSearch: Boolean = false,
+)
 
 /** What the model sends back during a session. */
 sealed interface LiveEvent {
@@ -32,6 +40,12 @@ sealed interface LiveEvent {
 
     /** The cook spoke over the reply: drop what is still queued to play. */
     data object Interrupted : LiveEvent
+
+    /**
+     * From now on, [sHandle] resumes this conversation in a new session. Not a data class, so the handle never
+     * lands in a log by accident: it grants access to the conversation.
+     */
+    class Resumable(val sHandle: String) : LiveEvent
 
     /** The model finished its turn and waits for the cook. */
     data object TurnComplete : LiveEvent

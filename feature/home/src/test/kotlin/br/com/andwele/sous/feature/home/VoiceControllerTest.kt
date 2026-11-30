@@ -29,10 +29,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.TimeZone
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceControllerTest {
     private val lsSessions = mutableListOf<FakeSession>()
+    private val lsSetups = mutableListOf<LiveSetup>()
     private val cSession: FakeSession get() = lsSessions.last()
     private val cSpeaker = FakeSpeaker()
     private var iOpened = 0
@@ -41,6 +43,7 @@ class VoiceControllerTest {
         sKey: String? = "k",
         lReadMs: Long = 0,
         cTools: VoiceTools = NoVoiceTools,
+        blWebSearch: Boolean = false,
         cSecrets: SecretGateway = FakeSecrets(sKey = sKey, lReadMs = lReadMs),
     ) = VoiceController(
         cScope = backgroundScope,
@@ -50,13 +53,15 @@ class VoiceControllerTest {
         cLive = object : LiveGateway {
             override fun open(sApiKey: String, tSetup: LiveSetup): Outcome<LiveSession> {
                 iOpened++
+                lsSetups += tSetup
                 return Outcome.Success(FakeSession().also { lsSessions += it })
             }
         },
         cSpeaker = cSpeaker,
         cLogger = SilentLogger,
         cTools = cTools,
-        tSetup = LiveSetup(sSystemPrompt = "", lsTools = cTools.lsSpecs),
+        tSetup = LiveSetup(sSystemPrompt = "P", lsTools = cTools.lsSpecs, blWebSearch = blWebSearch),
+        fnDeviceContext = { "CTX" },
         lListenTimeoutMs = 15_000,
         fnNowMs = { testScheduler.currentTime },
     )
@@ -243,6 +248,131 @@ class VoiceControllerTest {
         assertEquals(listOf("start_timer" to mapOf<String, Any?>("minutes" to 5)), cTools.lsCalls)
         assertEquals(listOf(Triple("call-7", "start_timer", mapOf<String, Any?>("status" to "started"))), cSession.lsToolResults)
         assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
+    }
+
+    /** One full exchange that leaves [sHandle] with the controller, then a tap that ends the session. */
+    private fun TestScope.talkAndStop(cVoice: VoiceController, sHandle: String?) {
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Ready)
+        sHandle?.let { cSession.emit(LiveEvent.Resumable(sHandle = it)) }
+        runCurrent()
+        cVoice.onTalk()
+        runCurrent()
+    }
+
+    @Test
+    fun theDeviceContextTellsTheModelTheLocalDateAndZone() {
+        val sContext = deviceContext(lNowMs = 0, cZone = TimeZone.getTimeZone("UTC"))
+
+        assertEquals("Local date and time on the tablet: quinta-feira, 1 de janeiro de 1970, 00:00, time zone UTC.", sContext)
+    }
+
+    @Test
+    fun theNextTapResumesTheSameConversation() = runTest {
+        val cVoice = controller()
+
+        talkAndStop(cVoice, sHandle = "h-1")
+        advanceTimeBy(60_000)
+        cVoice.onTalk()
+        runCurrent()
+
+        assertEquals(listOf(null, "h-1"), lsSetups.map { it.sResumeHandle })
+        assertEquals("P\nCTX", lsSetups.last().sSystemPrompt)
+    }
+
+    @Test
+    fun aConversationIdleForTooLongStartsOver() = runTest {
+        val cVoice = controller()
+
+        talkAndStop(cVoice, sHandle = "h-1")
+        advanceTimeBy(111L * 60 * 1_000)
+        cVoice.onTalk()
+        runCurrent()
+
+        assertEquals(null, lsSetups.last().sResumeHandle)
+    }
+
+    @Test
+    fun aFailedReconnectDoesNotExtendTheResumeWindow() = runTest {
+        val cVoice = controller()
+        talkAndStop(cVoice, sHandle = "h-1")
+        advanceTimeBy(100L * 60 * 1_000)
+        cVoice.onTalk()
+        runCurrent()
+        cVoice.onTalk()
+        runCurrent()
+
+        advanceTimeBy(20L * 60 * 1_000)
+        cVoice.onTalk()
+        runCurrent()
+
+        // 120 minutes after the conversation, the session that never got ready in between must not count as use.
+        assertEquals(listOf(null, "h-1", null), lsSetups.map { it.sResumeHandle })
+    }
+
+    @Test
+    fun aRetryClosesTheSessionItReplaces() = runTest {
+        val cVoice = controller()
+        talkAndStop(cVoice, sHandle = "h-1")
+        cVoice.onTalk()
+        runCurrent()
+
+        cSession.emit(LiveEvent.Ended(enReason = FailureReason.UNAVAILABLE, iCode = 1008))
+        runCurrent()
+
+        assertEquals(listOf(true, true, false), lsSessions.map { it.blClosed })
+    }
+
+    @Test
+    fun aRefusedHandleRetriesOnceAsANewConversation() = runTest {
+        val cVoice = controller()
+        talkAndStop(cVoice, sHandle = "h-1")
+        cVoice.onTalk()
+        runCurrent()
+
+        cSession.emit(LiveEvent.Ended(enReason = FailureReason.UNAVAILABLE, iCode = 1008))
+        runCurrent()
+
+        assertEquals(listOf(null, "h-1", null), lsSetups.map { it.sResumeHandle })
+        assertEquals(VoiceUiState(VoiceState.THINKING, null), cVoice.flUiState.value)
+        cSession.emit(LiveEvent.Ended(enReason = FailureReason.UNAVAILABLE, iCode = 1011))
+        runCurrent()
+        assertEquals(3, iOpened)
+        assertEquals(VoiceUiState(VoiceState.IDLE, VoiceNotice.UNAVAILABLE), cVoice.flUiState.value)
+    }
+
+    @Test
+    fun aRefusedSearchFallsBackToTalkingAndTriesSearchAgainLater() = runTest {
+        // A free tier key has no quota for search in Live sessions: the service closes with 1011 before setup.
+        val cVoice = controller(blWebSearch = true)
+        talkAndStop(cVoice, sHandle = "h-1")
+        cVoice.onTalk()
+        runCurrent()
+
+        cSession.emit(LiveEvent.Ended(enReason = FailureReason.UNAVAILABLE, iCode = 1011))
+        runCurrent()
+
+        // Search goes first and the conversation is kept.
+        assertEquals(listOf(true, true, false), lsSetups.map { it.blWebSearch })
+        assertEquals("h-1", lsSetups.last().sResumeHandle)
+        assertTrue(lsSetups.last().sSystemPrompt.contains("Web search is not available"))
+        cSession.emit(LiveEvent.Ready)
+        runCurrent()
+        assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
+
+        cVoice.onTalk()
+        runCurrent()
+        cVoice.onTalk()
+        runCurrent()
+        assertEquals(false, lsSetups.last().blWebSearch)
+
+        cVoice.onTalk()
+        runCurrent()
+        advanceTimeBy(61L * 60 * 1_000)
+        cVoice.onTalk()
+        runCurrent()
+        assertEquals(true, lsSetups.last().blWebSearch)
     }
 
     @Test

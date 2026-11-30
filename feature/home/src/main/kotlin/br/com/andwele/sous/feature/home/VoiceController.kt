@@ -27,6 +27,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
 /** Why the voice is not available; the dock shows it instead of the hint. */
 enum class VoiceNotice { NO_KEY, NO_MIC, KEY_REFUSED, UNAVAILABLE }
@@ -49,7 +53,8 @@ class VoiceController(
     private val cSpeaker: SpeakerGateway,
     private val cLogger: Logger,
     private val cTools: VoiceTools = NoVoiceTools,
-    private val tSetup: LiveSetup = LiveSetup(sSystemPrompt = SYSTEM_PROMPT, lsTools = cTools.lsSpecs),
+    private val tSetup: LiveSetup = LiveSetup(sSystemPrompt = SYSTEM_PROMPT, lsTools = cTools.lsSpecs, blWebSearch = true),
+    private val fnDeviceContext: () -> String = ::deviceContext,
     private val lListenTimeoutMs: Long = LISTEN_TIMEOUT_MS,
     private val fnNowMs: () -> Long = System::currentTimeMillis,
 ) {
@@ -57,6 +62,16 @@ class VoiceController(
     val flUiState: StateFlow<VoiceUiState> = flState.asStateFlow()
 
     private var cSessionJob: Job? = null
+
+    // The conversation outlives the session: a tap within RESUME_WINDOW_MS picks it up where it stopped. Kept only
+    // in memory, so a restart of the app starts a new conversation and nothing of it is written to the tablet.
+    private var sResumeHandle: String? = null
+    private var lLastActiveMs = 0L
+    private var blReady = false
+
+    // Search in Live sessions has no free quota: after a refusal Sous talks without it, and tries again later in
+    // case billing was turned on.
+    private var lSearchRefusedAtMs: Long? = null
     private var cTimeout: Job? = null
     private var cPlayback: Channel<ByteArray>? = null
     private var iQueued = 0
@@ -102,7 +117,7 @@ class VoiceController(
         var cSession: LiveSession? = null
         // One finally for the whole session: a cancel at any point, even while the key is read, ends in IDLE.
         try {
-            resetSessionState()
+            blReady = false
             val cRead = cSecrets.read(SecretName.GEMINI_API_KEY)
             val sKey = (cRead as? Outcome.Success)?.cValue
             if (sKey == null) {
@@ -110,35 +125,68 @@ class VoiceController(
                 enNotice = if (cRead is Outcome.Failure) VoiceNotice.UNAVAILABLE else VoiceNotice.NO_KEY
                 return
             }
-            val cOpened = cLive.open(sKey, tSetup)
-            if (cOpened is Outcome.Failure) {
-                enNotice = noticeFor(cOpened.enReason)
-                return
-            }
-            val cOpen = (cOpened as Outcome.Success).cValue.also { cSession = it }
-            if (cSpeaker.open() is Outcome.Failure) {
-                enNotice = VoiceNotice.UNAVAILABLE
-                return
-            }
-            coroutineScope {
-                val cChannel = Channel<ByteArray>(Channel.UNLIMITED).also { cPlayback = it }
-                launch { play(cChannel) }
-                cOpen.flEvents.takeWhile { cEvent ->
-                    if (cEvent is LiveEvent.Ended) {
-                        enNotice = cEvent.enReason?.let(::noticeFor)
-                        cLogger.info("voice") { "event=live_ended reason=${cEvent.enReason} code=${cEvent.iCode}" }
-                    } else {
-                        handle(cEvent, cOpen)
-                    }
-                    cEvent !is LiveEvent.Ended
-                }.collect {}
-                coroutineContext[Job]?.cancelChildren()
+            var blRetry = true
+            while (blRetry) {
+                blRetry = false
+                cSession?.close()
+                resetSessionState()
+                val sHandle = sResumeHandle?.takeIf { fnNowMs() - lLastActiveMs < RESUME_WINDOW_MS }
+                val blSearch = tSetup.blWebSearch &&
+                    lSearchRefusedAtMs.let { it == null || fnNowMs() - it >= SEARCH_RETRY_MS }
+                val tOpening = tSetup.copy(
+                    sSystemPrompt = tSetup.sSystemPrompt + "\n" + fnDeviceContext() +
+                        if (tSetup.blWebSearch && !blSearch) NO_SEARCH_NOTE else "",
+                    sResumeHandle = sHandle,
+                    blWebSearch = blSearch,
+                )
+                val cOpened = cLive.open(sKey, tOpening)
+                if (cOpened is Outcome.Failure) {
+                    enNotice = noticeFor(cOpened.enReason)
+                    return
+                }
+                val cOpen = (cOpened as Outcome.Success).cValue.also { cSession = it }
+                if (cSpeaker.open() is Outcome.Failure) {
+                    enNotice = VoiceNotice.UNAVAILABLE
+                    return
+                }
+                coroutineScope {
+                    val cChannel = Channel<ByteArray>(Channel.UNLIMITED).also { cPlayback = it }
+                    launch { play(cChannel) }
+                    cOpen.flEvents.takeWhile { cEvent ->
+                        if (cEvent is LiveEvent.Ended) {
+                            cLogger.info("voice") {
+                                "event=live_ended reason=${cEvent.enReason} code=${cEvent.iCode} " +
+                                    "resumed=${sHandle != null} search=$blSearch"
+                            }
+                            // A setup the service refuses fails before Ready. Shed the optional parts one at a time,
+                            // search first (no free quota), then the handle (expired), instead of failing every tap.
+                            val blSetupRefused = !blReady && cEvent.enReason == FailureReason.UNAVAILABLE
+                            when {
+                                blSetupRefused && blSearch -> {
+                                    lSearchRefusedAtMs = fnNowMs()
+                                    blRetry = true
+                                }
+                                blSetupRefused && sHandle != null -> {
+                                    sResumeHandle = null
+                                    blRetry = true
+                                }
+                                else -> enNotice = cEvent.enReason?.let(::noticeFor)
+                            }
+                        } else {
+                            handle(cEvent, cOpen)
+                        }
+                        cEvent !is LiveEvent.Ended
+                    }.collect {}
+                    coroutineContext[Job]?.cancelChildren()
+                }
             }
         } finally {
             cSession?.close()
             cSpeaker.close()
             cTimeout?.cancel()
             cPlayback = null
+            // A session that never got ready did not renew the handle: it must not keep an old one alive.
+            if (blReady) lLastActiveMs = fnNowMs()
             finish(enNotice ?: flState.value.enNotice)
         }
     }
@@ -150,11 +198,13 @@ class VoiceController(
         blTurnEnded = false
         blDropping = false
         lMicOpensAtMs = 0L
+        blReady = false
     }
 
     private fun CoroutineScope.handle(cEvent: LiveEvent, cSession: LiveSession) {
         when (cEvent) {
             LiveEvent.Ready -> {
+                blReady = true
                 launch { stream(cSession) }
                 listen()
             }
@@ -180,6 +230,10 @@ class VoiceController(
                 val mpResult = cTools.call(sName = cEvent.sName, mpArgs = cEvent.mpArgs)
                 cLogger.info("voice") { "event=tool_call name=${cEvent.sName} status=${mpResult["status"]}" }
                 cSession.sendToolResult(sId = cEvent.sId, sName = cEvent.sName, mpResult = mpResult)
+            }
+            is LiveEvent.Resumable -> {
+                sResumeHandle = cEvent.sHandle
+                lLastActiveMs = fnNowMs()
             }
             is LiveEvent.Ended -> Unit
         }
@@ -246,6 +300,22 @@ private fun noticeFor(enReason: FailureReason): VoiceNotice = when (enReason) {
 
 private const val LISTEN_TIMEOUT_MS = 15_000L
 
+/** The service keeps a handle for 2 h after the session ends; stop 10 min short of that to never send a dead one. */
+private const val RESUME_WINDOW_MS = 110L * 60 * 1_000
+
+/** After search is refused, try it again this much later. */
+private const val SEARCH_RETRY_MS = 60L * 60 * 1_000
+
+/** Keeps the model from promising a search it cannot make in this session. */
+private const val NO_SEARCH_NOTE =
+    "\nWeb search is not available right now: answer from what you know, and say so when the answer depends on today."
+
+/** The model has no clock: tell it when and where "today" is, so weather and opening hours come out right. */
+internal fun deviceContext(lNowMs: Long = System.currentTimeMillis(), cZone: TimeZone = TimeZone.getDefault()): String {
+    val cFormat = SimpleDateFormat("EEEE, d 'de' MMMM 'de' yyyy, HH:mm", Locale.forLanguageTag("pt-BR")).apply { timeZone = cZone }
+    return "Local date and time on the tablet: ${cFormat.format(Date(lNowMs))}, time zone ${cZone.id}."
+}
+
 /** The speaker's 200 ms buffer plus one 100 ms mic frame recorded while it played. */
 private const val ECHO_TAIL_MS = 300L
 
@@ -262,5 +332,9 @@ private const val SYSTEM_PROMPT =
         "quantities, then ask whether to start; go through the steps one or two at a time and wait for the cook to " +
         "say continue. Remember everything said in this conversation, such as the recipe, the step the cook is on " +
         "and how many people will eat, and use it without asking again.\n" +
-        "Help with quantities, substitutions, techniques, food safety and doneness. If the cook asks for music, say " +
+        "Help with quantities, substitutions, techniques, food safety and doneness. You can search the web: do it " +
+        "whenever the answer depends on today or on facts you may not know, such as the weather forecast, prices, " +
+        "opening hours, news or a specific recipe, and say the answer plainly without reading links. For the weather " +
+        "or local prices, ask the cook's city once and remember it. Answer any other question the cook asks too.\n" +
+        "If the cook asks for music, say " +
         "that music is not connected to Sous yet. Never invent that you did something: only tools change the tablet."

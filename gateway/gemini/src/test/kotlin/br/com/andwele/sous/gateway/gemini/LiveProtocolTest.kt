@@ -54,6 +54,58 @@ class LiveProtocolTest {
     }
 
     @Test
+    fun setupAsksForResumptionAndAnUnlimitedContext() {
+        val cSetup = JSONObject(cProtocol.setup("m-1", LiveSetup(sSystemPrompt = "x", lsTools = emptyList())))
+            .getJSONObject("setup")
+
+        // Without compression an audio session ends at 15 minutes; the sliding window lifts that limit.
+        assertTrue(cSetup.getJSONObject("contextWindowCompression").has("slidingWindow"))
+        assertFalse(cSetup.getJSONObject("sessionResumption").has("handle"))
+    }
+
+    @Test
+    fun setupResumesThePreviousConversation() {
+        val cSetup = JSONObject(
+            cProtocol.setup("m-1", LiveSetup(sSystemPrompt = "x", lsTools = emptyList(), sResumeHandle = "h-9")),
+        ).getJSONObject("setup")
+
+        assertEquals("h-9", cSetup.getJSONObject("sessionResumption").getString("handle"))
+    }
+
+    @Test
+    fun setupAddsGoogleSearchNextToTheFunctions() {
+        val cTools = JSONObject(
+            cProtocol.setup("m-1", LiveSetup(sSystemPrompt = "x", lsTools = listOf(tTimer), blWebSearch = true)),
+        ).getJSONObject("setup").getJSONArray("tools")
+
+        assertEquals(2, cTools.length())
+        assertTrue(cTools.getJSONObject(0).has("functionDeclarations"))
+        assertTrue(cTools.getJSONObject(1).has("googleSearch"))
+    }
+
+    @Test
+    fun resumptionUpdatesCarryTheNewHandleOnlyWhenResumable() {
+        val lsEvents = cProtocol.parse("{\"sessionResumptionUpdate\":{\"newHandle\":\"h-2\",\"resumable\":true}}")
+        val lsIgnored = cProtocol.parse("{\"sessionResumptionUpdate\":{\"newHandle\":\"\",\"resumable\":false}}")
+
+        assertEquals("h-2", (lsEvents.single() as LiveEvent.Resumable).sHandle)
+        assertTrue(lsIgnored.isEmpty())
+    }
+
+    @Test
+    fun toolResultsCarryNestedLists() {
+        val sMessage = cProtocol.toolResult(
+            sId = "c2",
+            sName = "list_timers",
+            mpResult = mapOf("timers" to listOf(mapOf("timer_id" to 1, "label" to "arroz"))),
+        )
+
+        val cTimer = JSONObject(sMessage).getJSONObject("toolResponse").getJSONArray("functionResponses")
+            .getJSONObject(0).getJSONObject("response").getJSONArray("timers").getJSONObject(0)
+        assertEquals("arroz", cTimer.getString("label"))
+    }
+
+    @Test
     fun audioIsBase64PcmAt16kHz() {
         val cAudio = JSONObject(cProtocol.audio(byteArrayOf(1, 2, 3))).getJSONObject("realtimeInput").getJSONObject("audio")
 
