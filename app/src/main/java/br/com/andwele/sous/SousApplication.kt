@@ -11,10 +11,12 @@ import br.com.andwele.sous.core.domain.secret.SecretGateway
 import br.com.andwele.sous.core.domain.telemetry.LogLevel
 import br.com.andwele.sous.core.domain.telemetry.Logger
 import br.com.andwele.sous.core.domain.telemetry.Tracer
+import br.com.andwele.sous.core.domain.telemetry.info
 import br.com.andwele.sous.core.domain.telemetry.warn
 import br.com.andwele.sous.core.domain.voice.LiveGateway
 import br.com.andwele.sous.core.domain.voice.MicGateway
 import br.com.andwele.sous.core.domain.recipe.RecipeBook
+import br.com.andwele.sous.core.domain.search.SearchGateway
 import br.com.andwele.sous.core.domain.voice.SpeakerGateway
 import br.com.andwele.sous.core.telemetry.AndroidxTracer
 import br.com.andwele.sous.core.telemetry.CrashJournal
@@ -35,6 +37,7 @@ import br.com.andwele.sous.gateway.gemini.OkHttpLiveGateway
 import br.com.andwele.sous.gateway.keystore.KeystoreSecretGateway
 import br.com.andwele.sous.gateway.mic.AudioRecordMicGateway
 import br.com.andwele.sous.gateway.radio.RadioMusicGateway
+import br.com.andwele.sous.gateway.search.PhotoLoader
 import br.com.andwele.sous.gateway.speaker.AudioTrackSpeakerGateway
 import br.com.andwele.sous.gateway.storage.SqliteRecipeBook
 import br.com.andwele.sous.gateway.search.TavilySearchGateway
@@ -42,8 +45,11 @@ import br.com.andwele.sous.gateway.weather.OpenMeteoWeatherGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
@@ -95,7 +101,11 @@ class AppContainer(
     private val cMusic: MusicGateway by lazy { RadioMusicGateway() }
 
     /** The recipe on screen, shared by the voice tools and the recipe screen. Main thread only. */
-    val cRecipeState by lazy { RecipeState() }
+    val cRecipeState by lazy { RecipeState().also(::findPhotos) }
+
+    private val cSearch: SearchGateway by lazy { TavilySearchGateway(cSecrets = cSecrets) }
+
+    val cPhotoLoader by lazy { PhotoLoader(cCacheDir = File(cAppContext.cacheDir, "photos")) }
 
     /** Recipes are not secrets: they live in the regular database directory and may go to a backup. */
     val cRecipeBook: RecipeBook by lazy { SqliteRecipeBook(cContext = cAppContext) }
@@ -119,7 +129,7 @@ class AppContainer(
                         cTimers = cTimersState,
                         cMainDispatcher = Dispatchers.Main.immediate,
                         cWeather = OpenMeteoWeatherGateway(),
-                        cSearch = TavilySearchGateway(cSecrets = cSecrets),
+                        cSearch = cSearch,
                         cMusic = cMusic,
                     ),
                     RecipeVoiceTools(cDisplay = cRecipeState, cMainDispatcher = Dispatchers.Main.immediate),
@@ -131,6 +141,28 @@ class AppContainer(
                 ),
             ),
         ).also(::holdMusicWhileBusy)
+    }
+
+    /**
+     * A recipe without a photo gets one from the web: one search credit per new dish, never for a saved recipe that
+     * kept its photo. A newer recipe cancels the search for the older one. The dish leaves the tablet; no log.
+     */
+    private fun findPhotos(cState: RecipeState) {
+        cAppScope.launch {
+            cState.flUiState
+                .map { it.tRecipe }
+                .distinctUntilChangedBy { it?.sTitle }
+                .collectLatest { tRecipe ->
+                    if (tRecipe == null || tRecipe.sImageUrl != null) return@collectLatest
+                    when (val cOutcome = cSearch.findImage(tRecipe.sTitle)) {
+                        is Outcome.Success -> cOutcome.cValue?.let { sUrl ->
+                            cState.setImage(sForTitle = tRecipe.sTitle, sUrl = sUrl)
+                        }
+                        is Outcome.Failure ->
+                            cLogger.info("photo") { "event=photo_search_failed reason=${cOutcome.enReason}" }
+                    }
+                }
+        }
     }
 
     /**

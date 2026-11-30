@@ -82,6 +82,25 @@ class RecipeStateTest {
     }
 
     @Test
+    fun aLatePhotoOnlyLandsOnTheRecipeItWasFoundFor() {
+        val cState = RecipeState()
+        val tFirst = Recipe(
+            sTitle = "Feijoada",
+            iServings = 6,
+            lsIngredients = emptyList(),
+            lsSteps = listOf(RecipeStep(sText = "Cozinhe.", iMinutes = null)),
+        )
+        cState.show(tFirst)
+        cState.show(tFirst.copy(sTitle = "Arroz"))
+
+        cState.setImage(sForTitle = "Feijoada", sUrl = "https://cdn.example/feijoada.jpg")
+        assertNull(cState.tShown?.sImageUrl)
+
+        cState.setImage(sForTitle = "Arroz", sUrl = "https://cdn.example/arroz.jpg")
+        assertEquals("https://cdn.example/arroz.jpg", cState.tShown?.sImageUrl)
+    }
+
+    @Test
     fun anOddOrHugeQuantityIsNeverACrash() {
         assertEquals("1,5 xícaras", scaledAmount("1,5/2 xícaras", 2.0))
         assertEquals("6000000000 g", scaledAmount("3000000000 g", 2.0))

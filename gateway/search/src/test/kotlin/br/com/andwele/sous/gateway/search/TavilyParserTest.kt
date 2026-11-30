@@ -80,4 +80,27 @@ class TavilyParserTest {
         assertEquals("basic", cBody.getString("include_answer"))
         assertEquals(3, cBody.getInt("max_results"))
     }
+
+    @Test
+    fun theFirstHttpsImageWinsInEitherShape() {
+        val sPlain = """{"images": ["http://old.example/a.jpg", "https://cdn.example/feijoada.jpg"]}"""
+        val sDescribed = """{"images": [{"url": "https://cdn.example/b.jpg", "description": "feijoada"}]}"""
+
+        assertEquals("https://cdn.example/feijoada.jpg", TavilyParser.firstImage(sPlain))
+        assertEquals("https://cdn.example/b.jpg", TavilyParser.firstImage(sDescribed))
+        assertNull(TavilyParser.firstImage("""{"images": []}"""))
+        assertNull(TavilyParser.firstImage("""{"results": []}"""))
+        assertNull(TavilyParser.firstImage("""{"images": ["http://only.example/c.jpg"]}"""))
+    }
+
+    @Test
+    fun theImageRequestAsksForImagesAndNoAnswer() {
+        val cBody = JSONObject(imageRequestBody("Feijoada"))
+
+        assertTrue(cBody.getString("query").startsWith("Feijoada"))
+        assertTrue(cBody.getBoolean("include_images"))
+        assertEquals(false, cBody.getBoolean("include_answer"))
+        assertEquals(1, cBody.getInt("max_results"))
+        assertEquals("basic", cBody.getString("search_depth"))
+    }
 }

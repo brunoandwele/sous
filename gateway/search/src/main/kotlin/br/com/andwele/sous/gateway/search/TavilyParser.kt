@@ -20,6 +20,17 @@ internal object TavilyParser {
         val sAnswer = if (cRoot.isNull("answer")) null else cRoot.optString("answer").clip(MAX_ANSWER_CHARS)
         return SearchResult(sAnswer = sAnswer?.takeIf { it.isNotEmpty() }, lsSources = lsSources)
     }
+
+    /**
+     * The first HTTPS photo in `images`, which holds plain URLs, or `{url, description}` objects when descriptions
+     * are asked for. Plain HTTP is skipped by choice: Android 6 would allow it.
+     */
+    fun firstImage(sJson: String): String? {
+        val cImages = JSONObject(sJson).optJSONArray("images") ?: return null
+        return (0 until cImages.length())
+            .map { iIndex -> cImages.optJSONObject(iIndex)?.optString("url") ?: cImages.optString(iIndex) }
+            .firstOrNull { it.startsWith("https://") }
+    }
 }
 
 /** On Android, optString turns a JSON null into the word "null". */
