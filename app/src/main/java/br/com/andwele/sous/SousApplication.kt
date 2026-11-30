@@ -14,6 +14,7 @@ import br.com.andwele.sous.core.domain.telemetry.Tracer
 import br.com.andwele.sous.core.domain.telemetry.warn
 import br.com.andwele.sous.core.domain.voice.LiveGateway
 import br.com.andwele.sous.core.domain.voice.MicGateway
+import br.com.andwele.sous.core.domain.recipe.RecipeBook
 import br.com.andwele.sous.core.domain.voice.SpeakerGateway
 import br.com.andwele.sous.core.telemetry.AndroidxTracer
 import br.com.andwele.sous.core.telemetry.CrashJournal
@@ -21,6 +22,7 @@ import br.com.andwele.sous.core.telemetry.LogcatLogger
 import br.com.andwele.sous.core.ui.VoiceState
 import br.com.andwele.sous.feature.home.HomeState
 import br.com.andwele.sous.feature.home.KitchenTools
+import br.com.andwele.sous.feature.home.RecipeBookVoiceTools
 import br.com.andwele.sous.feature.home.RecipeVoiceTools
 import br.com.andwele.sous.feature.home.TimersState
 import br.com.andwele.sous.feature.home.VoiceController
@@ -33,6 +35,7 @@ import br.com.andwele.sous.gateway.keystore.KeystoreSecretGateway
 import br.com.andwele.sous.gateway.mic.AudioRecordMicGateway
 import br.com.andwele.sous.gateway.radio.RadioMusicGateway
 import br.com.andwele.sous.gateway.speaker.AudioTrackSpeakerGateway
+import br.com.andwele.sous.gateway.storage.SqliteRecipeBook
 import br.com.andwele.sous.gateway.search.TavilySearchGateway
 import br.com.andwele.sous.gateway.weather.OpenMeteoWeatherGateway
 import kotlinx.coroutines.CoroutineScope
@@ -93,6 +96,9 @@ class AppContainer(
     /** The recipe on screen, shared by the voice tools and the recipe screen. Main thread only. */
     val cRecipeState by lazy { RecipeState() }
 
+    /** Recipes are not secrets: they live in the regular database directory and may go to a backup. */
+    val cRecipeBook: RecipeBook by lazy { SqliteRecipeBook(cContext = cAppContext) }
+
     // One coroutine at a time: VoiceController keeps its state unsynchronized. Off the main thread, because each
     // mic frame is Base64-encoded into JSON ten times a second.
     val cVoice by lazy {
@@ -114,6 +120,11 @@ class AppContainer(
                         cMusic = cMusic,
                     ),
                     RecipeVoiceTools(cDisplay = cRecipeState, cMainDispatcher = Dispatchers.Main.immediate),
+                    RecipeBookVoiceTools(
+                        cBook = cRecipeBook,
+                        cDisplay = cRecipeState,
+                        cMainDispatcher = Dispatchers.Main.immediate,
+                    ),
                 ),
             ),
         ).also(::holdMusicWhileBusy)
