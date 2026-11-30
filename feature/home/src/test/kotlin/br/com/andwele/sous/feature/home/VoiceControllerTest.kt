@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.TimeZone
@@ -248,6 +249,67 @@ class VoiceControllerTest {
         assertEquals(listOf("start_timer" to mapOf<String, Any?>("minutes" to 5)), cTools.lsCalls)
         assertEquals(listOf(Triple("call-7", "start_timer", mapOf<String, Any?>("status" to "started"))), cSession.lsToolResults)
         assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
+    }
+
+    @Test
+    fun aSlowToolDoesNotLetTheQuietTimeoutEndTheSession() = runTest {
+        val cTools = object : VoiceTools {
+            override val lsSpecs = emptyList<ToolSpec>()
+            override suspend fun call(sName: String, mpArgs: Map<String, Any?>): Map<String, Any?> {
+                delay(10_000)
+                return mapOf("status" to "ok")
+            }
+        }
+        val cVoice = controller(cTools = cTools)
+        cVoice.onTalk()
+        runCurrent()
+        cSession.emit(LiveEvent.Ready)
+        runCurrent()
+        advanceTimeBy(10_000)
+
+        cSession.emit(LiveEvent.ToolCall(sId = "call-1", sName = "web_search", mpArgs = mapOf("question" to "q")))
+        runCurrent()
+        advanceTimeBy(9_000)
+        assertEquals(VoiceState.LISTENING, cVoice.flUiState.value.enVoice)
+        assertFalse(cSession.blClosed)
+
+        advanceTimeBy(1_001)
+        assertEquals("call-1", cSession.lsToolResults.single().first)
+        assertFalse(cSession.blClosed)
+
+        // After the result, the cook gets the full quiet time again.
+        advanceTimeBy(15_001)
+        assertTrue(cSession.blClosed)
+    }
+
+    @Test
+    fun aToolThatSearchesTheWebTurnsOffTheBuiltInSearch() = runTest {
+        val cTools = object : VoiceTools {
+            override val lsSpecs = emptyList<ToolSpec>()
+            override val blSearchesTheWeb = true
+            override suspend fun call(sName: String, mpArgs: Map<String, Any?>): Map<String, Any?> = emptyMap()
+        }
+        val cVoice = VoiceController(
+            cScope = backgroundScope,
+            cDispatcher = StandardTestDispatcher(testScheduler),
+            cSecrets = FakeSecrets(sKey = "k", lReadMs = 0),
+            cMic = FakeMic(),
+            cLive = object : LiveGateway {
+                override fun open(sApiKey: String, tSetup: LiveSetup): Outcome<LiveSession> {
+                    lsSetups += tSetup
+                    return Outcome.Success(FakeSession().also { lsSessions += it })
+                }
+            },
+            cSpeaker = cSpeaker,
+            cLogger = SilentLogger,
+            cTools = cTools,
+            fnDeviceContext = { "CTX" },
+        )
+        cVoice.onTalk()
+        runCurrent()
+
+        assertFalse(lsSetups.single().blWebSearch)
+        assertFalse(lsSetups.single().sSystemPrompt.contains("not available"))
     }
 
     /** One full exchange that leaves [sHandle] with the controller, then a tap that ends the session. */

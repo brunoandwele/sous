@@ -1,6 +1,9 @@
 package br.com.andwele.sous.feature.home
 
 import br.com.andwele.sous.core.domain.Outcome
+import br.com.andwele.sous.core.domain.FailureReason
+import br.com.andwele.sous.core.domain.search.SearchGateway
+import br.com.andwele.sous.core.domain.search.SearchResult
 import br.com.andwele.sous.core.domain.timer.MAX_DURATION_MS
 import br.com.andwele.sous.core.domain.timer.MAX_TIMERS
 import br.com.andwele.sous.core.domain.timer.MIN_DURATION_MS
@@ -19,6 +22,9 @@ import kotlin.math.roundToLong
 interface VoiceTools {
     val lsSpecs: List<ToolSpec>
 
+    /** True when a tool searches the web, so the session leaves the model's own search off. */
+    val blSearchesTheWeb: Boolean get() = false
+
     /** Never throws: a refusal is a result the model reads and explains to the cook. */
     suspend fun call(sName: String, mpArgs: Map<String, Any?>): Map<String, Any?>
 }
@@ -32,12 +38,13 @@ object NoVoiceTools : VoiceTools {
 /**
  * The home's timers and the weather, by voice. [TimersState] is confined to the main thread, so every timer call
  * hops to [cMainDispatcher]. Ids are the same the card uses, so "cancela o do arroz" works after a list.
- * Without [cWeather] the weather tool is not declared at all.
+ * Without [cWeather] or [cSearch] that tool is not declared at all.
  */
 class KitchenTools(
     private val cTimers: TimersState,
     private val cMainDispatcher: CoroutineDispatcher,
     private val cWeather: WeatherGateway? = null,
+    private val cSearch: SearchGateway? = null,
 ) : VoiceTools {
     private val lsTimerSpecs: List<ToolSpec> = listOf(
         ToolSpec(
@@ -86,10 +93,27 @@ class KitchenTools(
         ),
     )
 
-    override val lsSpecs: List<ToolSpec> = if (cWeather == null) lsTimerSpecs else lsTimerSpecs + tWeatherSpec
+    private val tSearchSpec = ToolSpec(
+        sName = WEB_SEARCH,
+        sDescription = "Searches the web and returns a short answer with its sources. Use it for prices, news, " +
+            "opening hours and anything that depends on today.",
+        lsParams = listOf(
+            ToolParam(
+                sName = ARG_QUESTION,
+                enType = ToolParamType.STRING,
+                sDescription = "The question as a short search query in Portuguese, with the city when it matters.",
+            ),
+        ),
+    )
+
+    override val lsSpecs: List<ToolSpec> = lsTimerSpecs +
+        listOfNotNull(tWeatherSpec.takeIf { cWeather != null }, tSearchSpec.takeIf { cSearch != null })
+
+    override val blSearchesTheWeb: Boolean = cSearch != null
 
     override suspend fun call(sName: String, mpArgs: Map<String, Any?>): Map<String, Any?> = when (sName) {
         GET_WEATHER -> weather(mpArgs[ARG_PLACE] as? String)
+        WEB_SEARCH -> search(mpArgs[ARG_QUESTION] as? String)
         else -> withContext(cMainDispatcher) {
             when (sName) {
                 START_TIMER -> start(mpArgs)
@@ -108,6 +132,19 @@ class KitchenTools(
         return when (val cOutcome = cGateway.forecast(sCity)) {
             is Outcome.Success -> cOutcome.cValue?.toResult() ?: refusal("place_not_found")
             is Outcome.Failure -> refusal("weather_unavailable")
+        }
+    }
+
+    /** The question leaves the tablet for the search service; it is never logged. */
+    private suspend fun search(sQuestion: String?): Map<String, Any?> {
+        val cGateway = cSearch ?: return refusal(REASON_UNKNOWN_TOOL)
+        val sQuery = sQuestion?.trim()?.takeIf { it.isNotEmpty() } ?: return refusal("question_missing")
+        return when (val cOutcome = cGateway.search(sQuery)) {
+            is Outcome.Success -> cOutcome.cValue.toResult()
+            is Outcome.Failure -> when (cOutcome.enReason) {
+                FailureReason.UNAUTHORIZED -> refusal("search_key_missing_or_refused")
+                FailureReason.UNAVAILABLE, FailureReason.UNKNOWN -> refusal("search_unavailable")
+            }
         }
     }
 
@@ -174,6 +211,13 @@ private fun WeatherReport.toResult(): Map<String, Any?> = mapOf(
     },
 )
 
+/** Links are left out: the model speaks, and a URL read aloud helps nobody. */
+private fun SearchResult.toResult(): Map<String, Any?> = mapOf(
+    "status" to "ok",
+    "answer" to sAnswer,
+    "sources" to lsSources.map { mapOf("title" to it.sTitle, "snippet" to it.sSnippet) },
+)
+
 private fun invalidDuration(): Map<String, Any?> = refusal("invalid_duration") + mapOf(
     "min_seconds" to MIN_DURATION_MS / 1_000,
     "max_seconds" to MAX_DURATION_MS / 1_000,
@@ -205,4 +249,6 @@ private const val ARG_LABEL = "label"
 private const val ARG_TIMER_ID = "timer_id"
 private const val GET_WEATHER = "get_weather"
 private const val ARG_PLACE = "place"
+private const val WEB_SEARCH = "web_search"
+private const val ARG_QUESTION = "question"
 private const val REASON_UNKNOWN_TOOL = "unknown_tool"

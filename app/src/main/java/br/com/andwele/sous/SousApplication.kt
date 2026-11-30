@@ -27,6 +27,7 @@ import br.com.andwele.sous.gateway.gemini.OkHttpLiveGateway
 import br.com.andwele.sous.gateway.keystore.KeystoreSecretGateway
 import br.com.andwele.sous.gateway.mic.AudioRecordMicGateway
 import br.com.andwele.sous.gateway.speaker.AudioTrackSpeakerGateway
+import br.com.andwele.sous.gateway.search.TavilySearchGateway
 import br.com.andwele.sous.gateway.weather.OpenMeteoWeatherGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -94,6 +95,7 @@ class AppContainer(
                 cTimers = cTimersState,
                 cMainDispatcher = Dispatchers.Main.immediate,
                 cWeather = OpenMeteoWeatherGateway(),
+                cSearch = TavilySearchGateway(cSecrets = cSecrets),
             ),
         )
     }
