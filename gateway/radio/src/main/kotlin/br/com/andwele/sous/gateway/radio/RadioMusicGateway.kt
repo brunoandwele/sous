@@ -143,8 +143,8 @@ private const val MAX_STATIONS_TRIED = 3
 private const val PREPARE_TIMEOUT_MS = 8_000L
 
 /**
- * Player volume for each hold. Ducked keeps the music audible under the voice; the mic records with the platform's
- * echo cancelling (VOICE_COMMUNICATION), which removes most of what the speaker plays at that level.
+ * Player volume for each hold. Ducked keeps the music audible under the voice. Whether the mic still hears it at
+ * this level has not been measured on the tablet.
  */
 internal fun holdVolume(enHold: MusicHold): Float = when (enHold) {
     MusicHold.NONE -> 1f
