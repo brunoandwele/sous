@@ -274,7 +274,7 @@ private fun Any?.asDouble(): Double? = when (this) {
 }?.takeIf { it.isFinite() }
 
 /** Null past the Int range instead of wrapping around to another valid number. */
-private fun Any?.asInt(): Int? =
+internal fun Any?.asInt(): Int? =
     asDouble()?.takeIf { it in Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble() }?.roundToInt()
 
 private const val MIN_SECONDS = MIN_DURATION_MS / 1_000.0

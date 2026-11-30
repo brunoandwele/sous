@@ -111,6 +111,7 @@ dependencies {
     implementation(project(":core:telemetry"))
     implementation(project(":core:ui"))
     implementation(project(":feature:home"))
+    implementation(project(":feature:recipes"))
     implementation(project(":feature:settings"))
     implementation(project(":gateway:alarm"))
     implementation(project(":gateway:gemini"))

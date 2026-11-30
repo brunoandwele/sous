@@ -21,8 +21,11 @@ import br.com.andwele.sous.core.telemetry.LogcatLogger
 import br.com.andwele.sous.core.ui.VoiceState
 import br.com.andwele.sous.feature.home.HomeState
 import br.com.andwele.sous.feature.home.KitchenTools
+import br.com.andwele.sous.feature.home.RecipeVoiceTools
 import br.com.andwele.sous.feature.home.TimersState
 import br.com.andwele.sous.feature.home.VoiceController
+import br.com.andwele.sous.feature.home.VoiceToolGroup
+import br.com.andwele.sous.feature.recipes.RecipeState
 import br.com.andwele.sous.feature.settings.SettingsState
 import br.com.andwele.sous.gateway.alarm.MediaPlayerAlarmGateway
 import br.com.andwele.sous.gateway.gemini.OkHttpLiveGateway
@@ -87,6 +90,9 @@ class AppContainer(
 
     private val cMusic: MusicGateway by lazy { RadioMusicGateway() }
 
+    /** The recipe on screen, shared by the voice tools and the recipe screen. Main thread only. */
+    val cRecipeState by lazy { RecipeState() }
+
     // One coroutine at a time: VoiceController keeps its state unsynchronized. Off the main thread, because each
     // mic frame is Base64-encoded into JSON ten times a second.
     val cVoice by lazy {
@@ -98,12 +104,17 @@ class AppContainer(
             cLive = cLive,
             cSpeaker = cSpeaker,
             cLogger = cLogger,
-            cTools = KitchenTools(
-                cTimers = cTimersState,
-                cMainDispatcher = Dispatchers.Main.immediate,
-                cWeather = OpenMeteoWeatherGateway(),
-                cSearch = TavilySearchGateway(cSecrets = cSecrets),
-                cMusic = cMusic,
+            cTools = VoiceToolGroup(
+                listOf(
+                    KitchenTools(
+                        cTimers = cTimersState,
+                        cMainDispatcher = Dispatchers.Main.immediate,
+                        cWeather = OpenMeteoWeatherGateway(),
+                        cSearch = TavilySearchGateway(cSecrets = cSecrets),
+                        cMusic = cMusic,
+                    ),
+                    RecipeVoiceTools(cDisplay = cRecipeState, cMainDispatcher = Dispatchers.Main.immediate),
+                ),
             ),
         ).also(::holdMusicWhileBusy)
     }
