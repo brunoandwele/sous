@@ -91,7 +91,9 @@ class VoiceController(
 
     /** The cook refused the microphone permission. */
     fun onMicDenied() {
-        flState.value = VoiceUiState(enVoice = VoiceState.IDLE, enNotice = VoiceNotice.NO_MIC)
+        cScope.launch(cDispatcher) {
+            flState.value = VoiceUiState(enVoice = VoiceState.IDLE, enNotice = VoiceNotice.NO_MIC)
+        }
     }
 
     private suspend fun runSession() {
@@ -99,9 +101,12 @@ class VoiceController(
         var cSession: LiveSession? = null
         // One finally for the whole session: a cancel at any point, even while the key is read, ends in IDLE.
         try {
-            val sKey = (cSecrets.read(SecretName.GEMINI_API_KEY) as? Outcome.Success)?.cValue
+            resetSessionState()
+            val cRead = cSecrets.read(SecretName.GEMINI_API_KEY)
+            val sKey = (cRead as? Outcome.Success)?.cValue
             if (sKey == null) {
-                enNotice = VoiceNotice.NO_KEY
+                // A keystore that failed did not lose the key: do not ask the cook to save it again.
+                enNotice = if (cRead is Outcome.Failure) VoiceNotice.UNAVAILABLE else VoiceNotice.NO_KEY
                 return
             }
             val cOpened = cLive.open(sKey, tSetup)
@@ -135,6 +140,15 @@ class VoiceController(
             cPlayback = null
             finish(enNotice ?: flState.value.enNotice)
         }
+    }
+
+    /** A session can end at any point of a reply: none of what it left half done may reach the next one. */
+    private fun resetSessionState() {
+        iQueued = 0
+        iGeneration++
+        blTurnEnded = false
+        blDropping = false
+        lMicOpensAtMs = 0L
     }
 
     private fun CoroutineScope.handle(cEvent: LiveEvent, cSession: LiveSession) {
