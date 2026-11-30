@@ -34,5 +34,6 @@ include(":gateway:gemini")
 include(":gateway:keystore")
 include(":gateway:mic")
 include(":gateway:speaker")
+include(":gateway:weather")
 // Architecture rules (docs/governanca-ia/perfil-arquitetura.md); run by `./gradlew check`.
 include(":konsistTest")
