@@ -48,7 +48,8 @@ class VoiceController(
     private val cLive: LiveGateway,
     private val cSpeaker: SpeakerGateway,
     private val cLogger: Logger,
-    private val tSetup: LiveSetup = LiveSetup(sSystemPrompt = SYSTEM_PROMPT, lsTools = emptyList()),
+    private val cTools: VoiceTools = NoVoiceTools,
+    private val tSetup: LiveSetup = LiveSetup(sSystemPrompt = SYSTEM_PROMPT, lsTools = cTools.lsSpecs),
     private val lListenTimeoutMs: Long = LISTEN_TIMEOUT_MS,
     private val fnNowMs: () -> Long = System::currentTimeMillis,
 ) {
@@ -174,8 +175,13 @@ class VoiceController(
                 blTurnEnded = true
                 if (iQueued == 0) listen()
             }
-            // No tools are declared yet, so the model never calls one.
-            is LiveEvent.ToolCall, is LiveEvent.Ended -> Unit
+            // The model waits for the result before it goes on speaking, so answer it as soon as the tool returns.
+            is LiveEvent.ToolCall -> launch {
+                val mpResult = cTools.call(sName = cEvent.sName, mpArgs = cEvent.mpArgs)
+                cLogger.info("voice") { "event=tool_call name=${cEvent.sName} status=${mpResult["status"]}" }
+                cSession.sendToolResult(sId = cEvent.sId, sName = cEvent.sName, mpResult = mpResult)
+            }
+            is LiveEvent.Ended -> Unit
         }
     }
 
@@ -245,7 +251,16 @@ private const val ECHO_TAIL_MS = 300L
 
 /** Not a secret: it ships in the public repository like any other string of the app. */
 private const val SYSTEM_PROMPT =
-    "You are Sous, a voice assistant on a tablet in a home kitchen in Brazil. Always answer in Brazilian " +
-        "Portuguese. The cook has busy hands and is often across the room: answer in one or two short spoken " +
-        "sentences, no lists and no markdown. Help with cooking: quantities, substitutions, techniques and " +
-        "timings. If you cannot do something from here, such as set a timer, say so in one sentence."
+    "You are Sous, the voice assistant of a tablet in a home kitchen in Brazil. Always speak Brazilian " +
+        "Portuguese, warmly and naturally, like an experienced cook helping a friend. The cook listens from across " +
+        "the room with busy hands, so never use lists, symbols or markdown: speak in full sentences.\n" +
+        "Do things, do not just talk about them. When the cook asks for a timer, call start_timer at once with a " +
+        "short label of what is cooking, then confirm it in one sentence. Use list_timers to answer how much time " +
+        "is left, cancel_timer to cancel one, and clear_finished_timers when the cook says a finished timer is done. " +
+        "When you suggest a cooking time, offer to start the timer.\n" +
+        "Give complete answers. For a recipe, first say how many people it serves and the ingredients with " +
+        "quantities, then ask whether to start; go through the steps one or two at a time and wait for the cook to " +
+        "say continue. Remember everything said in this conversation, such as the recipe, the step the cook is on " +
+        "and how many people will eat, and use it without asking again.\n" +
+        "Help with quantities, substitutions, techniques, food safety and doneness. If the cook asks for music, say " +
+        "that music is not connected to Sous yet. Never invent that you did something: only tools change the tablet."

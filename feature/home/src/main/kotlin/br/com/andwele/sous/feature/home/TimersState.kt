@@ -24,6 +24,14 @@ data class TimerRow(
     val blIsDone: Boolean,
 )
 
+/** One timer as the voice assistant reads it. */
+data class TimerInfo(
+    val cId: TimerId,
+    val sLabel: String?,
+    val lRemainingSeconds: Long,
+    val blIsDone: Boolean,
+)
+
 data class TimersUiState(val lsRows: List<TimerRow>, val blCanAdd: Boolean) {
     val blAnyDone: Boolean get() = lsRows.any { it.blIsDone }
 }
@@ -80,6 +88,19 @@ class TimersState(
     fun cancel(cId: TimerId) = flBoard.update { it.cancel(cId) }
 
     fun clearDone() = flBoard.update { it.clearDone(fnNowMs()) }
+
+    /** The board right now, soonest to end first, read without waiting for the countdown to tick. */
+    fun list(): List<TimerInfo> {
+        val lNowMs = fnNowMs()
+        return flBoard.value.ordered().map { tTimer ->
+            TimerInfo(
+                cId = tTimer.cId,
+                sLabel = tTimer.sLabel,
+                lRemainingSeconds = tTimer.remainingSeconds(lNowMs),
+                blIsDone = tTimer.isDone(lNowMs),
+            )
+        }
+    }
 
     private fun uiStateAt(tBoard: TimerBoard, lNowMs: Long) = TimersUiState(
         lsRows = tBoard.ordered().map { tTimer ->
