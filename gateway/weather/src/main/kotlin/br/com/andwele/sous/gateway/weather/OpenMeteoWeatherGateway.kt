@@ -25,9 +25,10 @@ class OpenMeteoWeatherGateway(
         .build(),
 ) : WeatherGateway {
     override suspend fun forecast(sPlace: String): Outcome<WeatherReport?> = withContext(Dispatchers.IO) {
+        if (cityOf(sPlace).isEmpty()) return@withContext Outcome.Success(null)
         try {
-            val cPlace = OpenMeteoParser.place(get(geocodingUrl(sPlace))) ?: return@withContext Outcome.Success(null)
-            Outcome.Success(OpenMeteoParser.report(cPlace.sName, get(forecastUrl(cPlace))))
+            val tPlace = OpenMeteoParser.place(get(geocodingUrl(sPlace))) ?: return@withContext Outcome.Success(null)
+            Outcome.Success(OpenMeteoParser.report(tPlace.sName, get(forecastUrl(tPlace))))
         } catch (eCause: IOException) {
             Outcome.Failure(FailureReason.UNAVAILABLE)
         } catch (eCause: JSONException) {
@@ -43,14 +44,16 @@ class OpenMeteoWeatherGateway(
 
 /** The search matches names only, so "Recife, PE" is asked as "Recife". */
 internal fun geocodingUrl(sPlace: String): HttpUrl = GEOCODING_URL.toHttpUrl().newBuilder()
-    .addQueryParameter("name", sPlace.substringBefore(',').trim())
+    .addQueryParameter("name", cityOf(sPlace))
     .addQueryParameter("count", "1")
     .addQueryParameter("language", "pt")
     .build()
 
-internal fun forecastUrl(cPlace: Place): HttpUrl = FORECAST_URL.toHttpUrl().newBuilder()
-    .addQueryParameter("latitude", cPlace.dLatitude.toString())
-    .addQueryParameter("longitude", cPlace.dLongitude.toString())
+private fun cityOf(sPlace: String): String = sPlace.substringBefore(',').trim()
+
+internal fun forecastUrl(tPlace: Place): HttpUrl = FORECAST_URL.toHttpUrl().newBuilder()
+    .addQueryParameter("latitude", tPlace.dLatitude.toString())
+    .addQueryParameter("longitude", tPlace.dLongitude.toString())
     .addQueryParameter("current", "temperature_2m,apparent_temperature,weather_code")
     .addQueryParameter("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max")
     .addQueryParameter("timezone", "auto")

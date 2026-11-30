@@ -19,21 +19,21 @@ import androidx.compose.ui.unit.IntOffset
  */
 fun <S> AnimatedContentTransitionScope<S>.sousPush(blAnimate: Boolean): ContentTransform {
     if (!blAnimate) return EnterTransition.None togetherWith ExitTransition.None
-    val enter = slideInHorizontally(SousMotion.screenSpring(IntOffset(1, 1))) { iWidth -> pushOffset(iWidth) } +
+    val cEnter = slideInHorizontally(SousMotion.screenSpring(IntOffset(1, 1))) { iWidth -> pushOffset(iWidth) } +
         fadeIn(SousMotion.screenSpring())
-    val exit = scaleOut(SousMotion.screenSpring(), targetScale = SousMotion.BEHIND_SCALE) +
+    val cExit = scaleOut(SousMotion.screenSpring(), targetScale = SousMotion.BEHIND_SCALE) +
         fadeOut(SousMotion.screenSpring())
-    return enter togetherWith exit
+    return cEnter togetherWith cExit
 }
 
 /** Going back: the exact reverse of [sousPush], with the leaving screen drawn on top until it is gone. */
 fun <S> AnimatedContentTransitionScope<S>.sousPop(blAnimate: Boolean): ContentTransform {
     if (!blAnimate) return EnterTransition.None togetherWith ExitTransition.None
-    val enter = scaleIn(SousMotion.screenSpring(), initialScale = SousMotion.BEHIND_SCALE) +
+    val cEnter = scaleIn(SousMotion.screenSpring(), initialScale = SousMotion.BEHIND_SCALE) +
         fadeIn(SousMotion.screenSpring())
-    val exit = slideOutHorizontally(SousMotion.screenSpring(IntOffset(1, 1))) { iWidth -> pushOffset(iWidth) } +
+    val cExit = slideOutHorizontally(SousMotion.screenSpring(IntOffset(1, 1))) { iWidth -> pushOffset(iWidth) } +
         fadeOut(SousMotion.screenSpring())
-    return (enter togetherWith exit).apply { targetContentZIndex = -1f }
+    return (cEnter togetherWith cExit).apply { targetContentZIndex = -1f }
 }
 
 internal fun pushOffset(iWidth: Int): Int = (iWidth * SousMotion.PUSH_OFFSET_FRACTION).toInt()
