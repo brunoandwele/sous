@@ -15,6 +15,7 @@ import br.com.andwele.sous.core.domain.weather.WeatherGateway
 import br.com.andwele.sous.core.domain.weather.WeatherReport
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /** What the voice assistant can do in the kitchen, declared to the model and run when it asks. */
@@ -116,8 +117,8 @@ class KitchenTools(
         else -> withContext(cMainDispatcher) {
             when (sName) {
                 START_TIMER -> start(mpArgs)
-                LIST_TIMERS -> mapOf("timers" to cTimers.list().map { it.toResult() })
-                CANCEL_TIMER -> cancel(mpArgs[ARG_TIMER_ID].asDouble()?.roundToLong()?.toInt())
+                LIST_TIMERS -> mapOf("status" to "ok", "timers" to cTimers.list().map { it.toResult() })
+                CANCEL_TIMER -> cancel(mpArgs[ARG_TIMER_ID].asInt())
                 CLEAR_FINISHED_TIMERS -> clearFinished()
                 else -> refusal(REASON_UNKNOWN_TOOL)
             }
@@ -154,7 +155,10 @@ class KitchenTools(
             mpArgs[ARG_SECONDS].asDouble(),
         )
         if (lsParts.all { it == null }) return invalidDuration()
-        val lSeconds = lsParts.sumOf { it ?: 0.0 }.roundToLong()
+        val dSeconds = lsParts.sumOf { it ?: 0.0 }
+        // Checked before turning it into milliseconds, which would overflow. NaN and infinities fail it too.
+        if (dSeconds !in MIN_SECONDS..MAX_SECONDS) return invalidDuration()
+        val lSeconds = dSeconds.roundToLong()
         val sLabel = (mpArgs[ARG_LABEL] as? String)?.trim()?.takeIf { it.isNotEmpty() }
         return when (val cResult = cTimers.start(lDurationMs = lSeconds * 1_000, sLabel = sLabel)) {
             is StartResult.Started -> mapOf(
@@ -226,8 +230,14 @@ private fun Any?.asDouble(): Double? = when (this) {
     is Number -> toDouble()
     is String -> trim().toDoubleOrNull()
     else -> null
-}
+}?.takeIf { it.isFinite() }
 
+/** Null past the Int range instead of wrapping around to another valid number. */
+private fun Any?.asInt(): Int? =
+    asDouble()?.takeIf { it in Int.MIN_VALUE.toDouble()..Int.MAX_VALUE.toDouble() }?.roundToInt()
+
+private const val MIN_SECONDS = MIN_DURATION_MS / 1_000.0
+private const val MAX_SECONDS = MAX_DURATION_MS / 1_000.0
 private const val START_TIMER = "start_timer"
 private const val LIST_TIMERS = "list_timers"
 private const val CANCEL_TIMER = "cancel_timer"

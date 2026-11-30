@@ -49,6 +49,13 @@ class TavilyParserTest {
     }
 
     @Test
+    fun fieldsTheServiceLeftNullAreEmpty() {
+        val tSource = TavilyParser.result("""{"results": [{"title": null, "url": null, "content": null}]}""").lsSources.single()
+
+        assertEquals(listOf("", "", ""), listOf(tSource.sTitle, tSource.sUrl, tSource.sSnippet))
+    }
+
+    @Test
     fun longTextIsCutForTheVoiceContext() {
         val sLong = "palavra ".repeat(200)
         val sJson = JSONObject()

@@ -23,6 +23,9 @@ class AudioTrackSpeakerGateway(
     @Volatile
     private var cTrack: AudioTrack? = null
 
+    // Held by a write for as long as it is inside the track, so close never releases it under a native call.
+    private val cWriteLock = Any()
+
     override fun open(): Outcome<Unit> {
         close()
         val iMinBytes = AudioTrack.getMinBufferSize(LIVE_OUTPUT_SAMPLE_RATE_HZ, CHANNEL, ENCODING)
@@ -52,17 +55,21 @@ class AudioTrackSpeakerGateway(
             cNew.release()
             return Outcome.Failure(FailureReason.UNAVAILABLE)
         }
-        return guarded {
-            cNew.play()
-            cTrack = cNew
-        }
+        val cStarted = guarded { cNew.play() }
+        if (cStarted is Outcome.Success) cTrack = cNew else cNew.release()
+        return cStarted
     }
 
     override suspend fun write(baPcm: ByteArray): Outcome<Unit> = withContext(cDispatcher) {
-        val cOpen = cTrack ?: return@withContext Outcome.Failure(FailureReason.UNAVAILABLE)
+        synchronized(cWriteLock) { writeBlocking(baPcm) }
+    }
+
+    private fun writeBlocking(baPcm: ByteArray): Outcome<Unit> {
+        val cOpen = cTrack ?: return Outcome.Failure(FailureReason.UNAVAILABLE)
         // Blocking mode waits for room in the buffer, which is what paces the caller.
-        val iWritten = cOpen.write(baPcm, 0, baPcm.size, AudioTrack.WRITE_BLOCKING)
-        if (iWritten < 0) Outcome.Failure(FailureReason.UNAVAILABLE) else Outcome.Success(Unit)
+        var iWritten = AudioTrack.ERROR
+        val cDone = guarded { iWritten = cOpen.write(baPcm, 0, baPcm.size, AudioTrack.WRITE_BLOCKING) }
+        return if (cDone is Outcome.Success && iWritten < 0) Outcome.Failure(FailureReason.UNAVAILABLE) else cDone
     }
 
     override fun flush(): Outcome<Unit> = guarded {
@@ -75,9 +82,12 @@ class AudioTrackSpeakerGateway(
     }
 
     override fun close(): Outcome<Unit> {
-        // release() stops the track and never throws, whatever the state.
-        cTrack?.release()
+        val cOld = cTrack ?: return Outcome.Success(Unit)
         cTrack = null
+        // A paused track never blocks: a write that is waiting for room returns now, and one that starts late too.
+        guarded { cOld.pause() }
+        // release() stops the track and never throws, whatever the state.
+        synchronized(cWriteLock) { cOld.release() }
         return Outcome.Success(Unit)
     }
 
