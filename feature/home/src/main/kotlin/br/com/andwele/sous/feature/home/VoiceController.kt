@@ -110,7 +110,9 @@ class VoiceController(
 
     /** The cook refused the microphone permission. */
     fun onMicDenied() {
-        flState.value = VoiceUiState(enVoice = VoiceState.IDLE, enNotice = VoiceNotice.NO_MIC)
+        cScope.launch(cDispatcher) {
+            flState.value = VoiceUiState(enVoice = VoiceState.IDLE, enNotice = VoiceNotice.NO_MIC)
+        }
     }
 
     private suspend fun runSession() {
@@ -118,14 +120,19 @@ class VoiceController(
         var cSession: LiveSession? = null
         // One finally for the whole session: a cancel at any point, even while the key is read, ends in IDLE.
         try {
-            val sKey = (cSecrets.read(SecretName.GEMINI_API_KEY) as? Outcome.Success)?.cValue
+            blReady = false
+            val cRead = cSecrets.read(SecretName.GEMINI_API_KEY)
+            val sKey = (cRead as? Outcome.Success)?.cValue
             if (sKey == null) {
-                enNotice = VoiceNotice.NO_KEY
+                // A keystore that failed did not lose the key: do not ask the cook to save it again.
+                enNotice = if (cRead is Outcome.Failure) VoiceNotice.UNAVAILABLE else VoiceNotice.NO_KEY
                 return
             }
             var blRetry = true
             while (blRetry) {
                 blRetry = false
+                cSession?.close()
+                resetSessionState()
                 val sHandle = sResumeHandle?.takeIf { fnNowMs() - lLastActiveMs < RESUME_WINDOW_MS }
                 val blSearch = tSetup.blWebSearch &&
                     lSearchRefusedAtMs.let { it == null || fnNowMs() - it >= SEARCH_RETRY_MS }
@@ -145,7 +152,6 @@ class VoiceController(
                     enNotice = VoiceNotice.UNAVAILABLE
                     return
                 }
-                blReady = false
                 coroutineScope {
                     val cChannel = Channel<ByteArray>(Channel.UNLIMITED).also { cPlayback = it }
                     launch { play(cChannel) }
@@ -182,9 +188,20 @@ class VoiceController(
             cSpeaker.close()
             cTimeout?.cancel()
             cPlayback = null
-            lLastActiveMs = fnNowMs()
+            // A session that never got ready did not renew the handle: it must not keep an old one alive.
+            if (blReady) lLastActiveMs = fnNowMs()
             finish(enNotice ?: flState.value.enNotice)
         }
+    }
+
+    /** A session can end at any point of a reply: none of what it left half done may reach the next one. */
+    private fun resetSessionState() {
+        iQueued = 0
+        iGeneration++
+        blTurnEnded = false
+        blDropping = false
+        lMicOpensAtMs = 0L
+        blReady = false
     }
 
     private fun CoroutineScope.handle(cEvent: LiveEvent, cSession: LiveSession) {
@@ -224,7 +241,10 @@ class VoiceController(
                     if (flState.value.enVoice == VoiceState.LISTENING) armQuietTimeout()
                 }
             }
-            is LiveEvent.Resumable -> sResumeHandle = cEvent.sHandle
+            is LiveEvent.Resumable -> {
+                sResumeHandle = cEvent.sHandle
+                lLastActiveMs = fnNowMs()
+            }
             is LiveEvent.Ended -> Unit
         }
     }
@@ -307,7 +327,7 @@ private const val NO_SEARCH_NOTE =
 
 /** The model has no clock: tell it when and where "today" is, so weather and opening hours come out right. */
 internal fun deviceContext(lNowMs: Long = System.currentTimeMillis(), cZone: TimeZone = TimeZone.getDefault()): String {
-    val cFormat = SimpleDateFormat("EEEE, d 'de' MMMM 'de' yyyy, HH:mm", Locale("pt", "BR")).apply { timeZone = cZone }
+    val cFormat = SimpleDateFormat("EEEE, d 'de' MMMM 'de' yyyy, HH:mm", Locale.forLanguageTag("pt-BR")).apply { timeZone = cZone }
     return "Local date and time on the tablet: ${cFormat.format(Date(lNowMs))}, time zone ${cZone.id}."
 }
 
