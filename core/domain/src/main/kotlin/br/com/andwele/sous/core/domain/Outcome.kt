@@ -17,6 +17,9 @@ enum class FailureReason {
     /** The device lacks what the call needs (a sound file, a service, a codec). */
     UNAVAILABLE,
 
+    /** The service refused the credential: a wrong, revoked or restricted API key. */
+    UNAUTHORIZED,
+
     /** Anything the gateway did not foresee. */
     UNKNOWN,
 }

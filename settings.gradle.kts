@@ -30,6 +30,7 @@ include(":core:ui")
 include(":feature:home")
 include(":feature:settings")
 include(":gateway:alarm")
+include(":gateway:gemini")
 include(":gateway:keystore")
 include(":gateway:mic")
 // Architecture rules (docs/governanca-ia/perfil-arquitetura.md); run by `./gradlew check`.
