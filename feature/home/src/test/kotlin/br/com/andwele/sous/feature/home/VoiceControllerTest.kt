@@ -294,6 +294,37 @@ class VoiceControllerTest {
     }
 
     @Test
+    fun aFailedReconnectDoesNotExtendTheResumeWindow() = runTest {
+        val cVoice = controller()
+        talkAndStop(cVoice, sHandle = "h-1")
+        advanceTimeBy(100L * 60 * 1_000)
+        cVoice.onTalk()
+        runCurrent()
+        cVoice.onTalk()
+        runCurrent()
+
+        advanceTimeBy(20L * 60 * 1_000)
+        cVoice.onTalk()
+        runCurrent()
+
+        // 120 minutes after the conversation, the session that never got ready in between must not count as use.
+        assertEquals(listOf(null, "h-1", null), lsSetups.map { it.sResumeHandle })
+    }
+
+    @Test
+    fun aRetryClosesTheSessionItReplaces() = runTest {
+        val cVoice = controller()
+        talkAndStop(cVoice, sHandle = "h-1")
+        cVoice.onTalk()
+        runCurrent()
+
+        cSession.emit(LiveEvent.Ended(enReason = FailureReason.UNAVAILABLE, iCode = 1008))
+        runCurrent()
+
+        assertEquals(listOf(true, true, false), lsSessions.map { it.blClosed })
+    }
+
+    @Test
     fun aRefusedHandleRetriesOnceAsANewConversation() = runTest {
         val cVoice = controller()
         talkAndStop(cVoice, sHandle = "h-1")

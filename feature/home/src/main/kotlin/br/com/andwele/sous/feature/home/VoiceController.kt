@@ -117,7 +117,7 @@ class VoiceController(
         var cSession: LiveSession? = null
         // One finally for the whole session: a cancel at any point, even while the key is read, ends in IDLE.
         try {
-            resetSessionState()
+            blReady = false
             val cRead = cSecrets.read(SecretName.GEMINI_API_KEY)
             val sKey = (cRead as? Outcome.Success)?.cValue
             if (sKey == null) {
@@ -128,6 +128,8 @@ class VoiceController(
             var blRetry = true
             while (blRetry) {
                 blRetry = false
+                cSession?.close()
+                resetSessionState()
                 val sHandle = sResumeHandle?.takeIf { fnNowMs() - lLastActiveMs < RESUME_WINDOW_MS }
                 val blSearch = tSetup.blWebSearch &&
                     lSearchRefusedAtMs.let { it == null || fnNowMs() - it >= SEARCH_RETRY_MS }
@@ -147,7 +149,6 @@ class VoiceController(
                     enNotice = VoiceNotice.UNAVAILABLE
                     return
                 }
-                blReady = false
                 coroutineScope {
                     val cChannel = Channel<ByteArray>(Channel.UNLIMITED).also { cPlayback = it }
                     launch { play(cChannel) }
@@ -184,7 +185,8 @@ class VoiceController(
             cSpeaker.close()
             cTimeout?.cancel()
             cPlayback = null
-            lLastActiveMs = fnNowMs()
+            // A session that never got ready did not renew the handle: it must not keep an old one alive.
+            if (blReady) lLastActiveMs = fnNowMs()
             finish(enNotice ?: flState.value.enNotice)
         }
     }
@@ -196,6 +198,7 @@ class VoiceController(
         blTurnEnded = false
         blDropping = false
         lMicOpensAtMs = 0L
+        blReady = false
     }
 
     private fun CoroutineScope.handle(cEvent: LiveEvent, cSession: LiveSession) {
@@ -228,7 +231,10 @@ class VoiceController(
                 cLogger.info("voice") { "event=tool_call name=${cEvent.sName} status=${mpResult["status"]}" }
                 cSession.sendToolResult(sId = cEvent.sId, sName = cEvent.sName, mpResult = mpResult)
             }
-            is LiveEvent.Resumable -> sResumeHandle = cEvent.sHandle
+            is LiveEvent.Resumable -> {
+                sResumeHandle = cEvent.sHandle
+                lLastActiveMs = fnNowMs()
+            }
             is LiveEvent.Ended -> Unit
         }
     }
@@ -306,7 +312,7 @@ private const val NO_SEARCH_NOTE =
 
 /** The model has no clock: tell it when and where "today" is, so weather and opening hours come out right. */
 internal fun deviceContext(lNowMs: Long = System.currentTimeMillis(), cZone: TimeZone = TimeZone.getDefault()): String {
-    val cFormat = SimpleDateFormat("EEEE, d 'de' MMMM 'de' yyyy, HH:mm", Locale("pt", "BR")).apply { timeZone = cZone }
+    val cFormat = SimpleDateFormat("EEEE, d 'de' MMMM 'de' yyyy, HH:mm", Locale.forLanguageTag("pt-BR")).apply { timeZone = cZone }
     return "Local date and time on the tablet: ${cFormat.format(Date(lNowMs))}, time zone ${cZone.id}."
 }
 
