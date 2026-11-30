@@ -38,11 +38,8 @@ class TavilySearchGateway(
             is Outcome.Success -> cKey.cValue ?: return@withContext Outcome.Failure(FailureReason.UNAUTHORIZED)
             is Outcome.Failure -> return@withContext cKey
         }
-        val cRequest = Request.Builder()
-            .url(SEARCH_URL)
-            .header("Authorization", "Bearer $sKey")
-            .post(sBody.toRequestBody(JSON))
-            .build()
+        val cRequest = searchRequest(sKey = sKey, sBody = sBody)
+            ?: return@withContext Outcome.Failure(FailureReason.UNAUTHORIZED)
         try {
             cClient.newCall(cRequest).await().use { cResponse ->
                 when {
@@ -59,6 +56,17 @@ class TavilySearchGateway(
             Outcome.Failure(FailureReason.UNKNOWN)
         }
     }
+}
+
+/** Null when the key has characters that cannot go in a header: the exception's message would carry the key. */
+private fun searchRequest(sKey: String, sBody: String): Request? = try {
+    Request.Builder()
+        .url(SEARCH_URL)
+        .header("Authorization", "Bearer $sKey")
+        .post(sBody.toRequestBody(JSON))
+        .build()
+} catch (eCause: IllegalArgumentException) {
+    null
 }
 
 /**

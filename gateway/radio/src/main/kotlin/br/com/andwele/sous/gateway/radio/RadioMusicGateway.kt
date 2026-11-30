@@ -5,6 +5,7 @@ import android.media.MediaPlayer
 import br.com.andwele.sous.core.domain.FailureReason
 import br.com.andwele.sous.core.domain.Outcome
 import br.com.andwele.sous.core.domain.music.MusicGateway
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -49,9 +50,16 @@ class RadioMusicGateway(
         // A listed station can still be down or slow: try a few before giving up.
         for (tStation in lsStations.take(MAX_STATIONS_TRIED)) {
             val cStarted = withTimeoutOrNull(PREPARE_TIMEOUT_MS) { prepared(tStation.sUrl) } ?: continue
+            // Another play may have prepared its own player meanwhile: the last one to start wins.
+            stop()
             cPlayer = cStarted
-            applyVolume()
-            cStarted.start()
+            try {
+                applyVolume()
+                cStarted.start()
+            } catch (eCause: IllegalStateException) {
+                stop()
+                continue
+            }
             return@withContext Outcome.Success(tStation.sName)
         }
         Outcome.Success(null)
@@ -99,7 +107,9 @@ class RadioMusicGateway(
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build(),
         )
-        cNewPlayer.setOnPreparedListener { cContinuation.resume(it) { _, cUnused, _ -> cUnused.release() } }
+        cNewPlayer.setOnPreparedListener {
+            if (cContinuation.isActive) cContinuation.resume(it) { _, cUnused, _ -> cUnused.release() } else it.release()
+        }
         cNewPlayer.setOnErrorListener { cFailed, _, _ ->
             cFailed.release()
             if (cPlayer === cFailed) cPlayer = null
@@ -110,12 +120,19 @@ class RadioMusicGateway(
             cNewPlayer.setDataSource(sUrl)
             cNewPlayer.prepareAsync()
         } catch (eCause: IOException) {
-            cNewPlayer.release()
-            cContinuation.resume(null)
+            giveUp(cNewPlayer, cContinuation)
         } catch (eCause: IllegalArgumentException) {
-            cNewPlayer.release()
-            cContinuation.resume(null)
+            giveUp(cNewPlayer, cContinuation)
+        } catch (eCause: IllegalStateException) {
+            giveUp(cNewPlayer, cContinuation)
+        } catch (eCause: SecurityException) {
+            giveUp(cNewPlayer, cContinuation)
         }
+    }
+
+    private fun giveUp(cFailed: MediaPlayer, cContinuation: CancellableContinuation<MediaPlayer?>) {
+        cFailed.release()
+        if (cContinuation.isActive) cContinuation.resume(null)
     }
 }
 
