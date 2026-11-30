@@ -8,6 +8,7 @@ import br.com.andwele.sous.core.domain.voice.MIC_FRAME_MS
 import br.com.andwele.sous.core.domain.voice.MIC_SAMPLE_RATE_HZ
 import br.com.andwele.sous.core.domain.voice.MicEvent
 import br.com.andwele.sous.core.domain.voice.MicGateway
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -40,13 +41,17 @@ class AudioRecordMicGateway(
             }
             while (currentCoroutineContext().isActive) {
                 val baFrame = ByteArray(FRAME_BYTES)
-                val iRead = cRecord.readFully(baFrame)
+                val cContext = currentCoroutineContext()
+                val iRead = fillFrame(baFrame, fnIsActive = { cContext.isActive }, fnRead = cRecord::read)
                 if (iRead < 0) {
                     emit(MicEvent.Failed(FailureReason.UNAVAILABLE))
                     return@flow
                 }
-                emit(MicEvent.Frame(baPcm = baFrame))
+                if (iRead == baFrame.size) emit(MicEvent.Frame(baPcm = baFrame))
             }
+        } catch (eCause: CancellationException) {
+            // It is an IllegalStateException on the JVM, and it is not a capture failure.
+            throw eCause
         } catch (eCause: IllegalStateException) {
             emit(MicEvent.Failed(FailureReason.UNKNOWN))
         } finally {
@@ -69,6 +74,9 @@ class AudioRecordMicGateway(
             )
         } catch (eCause: IllegalArgumentException) {
             return null
+        } catch (eCause: SecurityException) {
+            // The permission can be revoked between the check on screen and this call.
+            return null
         }
         if (cRecord.state == AudioRecord.STATE_INITIALIZED) return cRecord
         cRecord.release()
@@ -76,12 +84,21 @@ class AudioRecordMicGateway(
     }
 }
 
-/** Fills the whole frame; a short read on API 23 only means the driver delivered less this time. */
-private fun AudioRecord.readFully(baFrame: ByteArray): Int {
+/**
+ * Fills the whole frame; a short read on API 23 only means the driver delivered less this time. A blocking read that
+ * delivers nothing means the capture stopped: that is a failure, because asking again at once would spin a core.
+ * Less than a full frame comes back only when [fnIsActive] turned false.
+ */
+internal fun fillFrame(
+    baFrame: ByteArray,
+    fnIsActive: () -> Boolean,
+    fnRead: (baBuffer: ByteArray, iOffset: Int, iSize: Int) -> Int,
+): Int {
     var iFilled = 0
-    while (iFilled < baFrame.size) {
-        val iRead = read(baFrame, iFilled, baFrame.size - iFilled)
+    while (iFilled < baFrame.size && fnIsActive()) {
+        val iRead = fnRead(baFrame, iFilled, baFrame.size - iFilled)
         if (iRead < 0) return iRead
+        if (iRead == 0) return AudioRecord.ERROR_INVALID_OPERATION
         iFilled += iRead
     }
     return iFilled
