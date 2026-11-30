@@ -88,9 +88,14 @@ internal fun RecipeBookContent(
             SousPill(sText = stringResource(R.string.recipe_back), fnOnClick = fnOnBack)
         }
         Spacer(Modifier.height(SousSpacing.GAP))
+        // Cards already read stay usable when a later read or delete fails: the notice goes above them.
+        if (tUi.blIsUnavailable && tUi.lsRecipes.isNotEmpty()) {
+            BasicText(stringResource(R.string.book_unavailable), style = cTypography.cLabel.copy(color = cColors.cSecondary))
+            Spacer(Modifier.height(SousSpacing.GAP))
+        }
         when {
             !tUi.blIsLoaded -> Unit
-            tUi.blIsUnavailable -> EmptyBook(R.string.book_unavailable)
+            tUi.blIsUnavailable && tUi.lsRecipes.isEmpty() -> EmptyBook(R.string.book_unavailable)
             tUi.lsRecipes.isEmpty() -> EmptyBook(R.string.book_empty)
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(COLUMNS),

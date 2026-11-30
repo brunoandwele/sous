@@ -30,6 +30,7 @@ class RecipeBookStateTest {
         override suspend fun find(sQuery: String): Outcome<SavedRecipe?> = error("not used")
 
         override suspend fun delete(lId: Long): Outcome<Unit> {
+            if (blBroken) return Outcome.Failure(FailureReason.UNAVAILABLE)
             lsDeleted += lId
             lsSaved.removeAll { it.lId == lId }
             return Outcome.Success(Unit)
@@ -71,6 +72,22 @@ class RecipeBookStateTest {
         cState.deleteTapped(1)
         cState.disarm()
         assertNull(cState.flUiState.value.lArmedId)
+    }
+
+    @Test
+    fun aDeleteThatFailedKeepsTheCardAndSaysSoUntilItWorks() = runTest(UnconfinedTestDispatcher()) {
+        val cBook = FakeBook()
+        val cState = RecipeBookState(cScope = this, cBook = cBook).apply { refresh() }
+
+        cBook.blBroken = true
+        repeat(2) { cState.deleteTapped(1) }
+        assertTrue(cState.flUiState.value.blIsUnavailable)
+        assertEquals(2, cState.flUiState.value.lsRecipes.size)
+
+        cBook.blBroken = false
+        repeat(2) { cState.deleteTapped(1) }
+        assertFalse(cState.flUiState.value.blIsUnavailable)
+        assertEquals(1, cState.flUiState.value.lsRecipes.size)
     }
 
     @Test

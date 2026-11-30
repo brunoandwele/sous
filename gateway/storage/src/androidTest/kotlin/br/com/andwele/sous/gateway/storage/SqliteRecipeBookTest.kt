@@ -46,6 +46,25 @@ class SqliteRecipeBookTest {
     }
 
     @Test
+    fun anEmptySearchFindsNothing() = runTest {
+        val cBook = SqliteRecipeBook(cContext, sFile)
+        cBook.save(recipe("Feijoada"))
+
+        assertNull((cBook.find("") as Outcome.Success).cValue)
+        assertNull((cBook.find("   ") as Outcome.Success).cValue)
+    }
+
+    @Test
+    fun aNullInTheRowIsNotTheWordNull() {
+        val sJson = """{"title":"A","servings":1,"ingredients":[{"name":"sal","amount":null}],"image":null}"""
+
+        val tRead = recipeOf(sJson)
+
+        assertEquals("", tRead?.lsIngredients?.single()?.sAmount)
+        assertNull(tRead?.sImageUrl)
+    }
+
+    @Test
     fun savingTheSameDishAgainReplacesItAndDeleteRemovesIt() = runTest {
         val cBook = SqliteRecipeBook(cContext, sFile)
         cBook.save(recipe("Feijoada"))
