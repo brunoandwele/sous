@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.util.Locale
-import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /** What the recipe screen shows: the recipe, the step the cook is on and how many people it is for. */
 data class RecipeUiState(val tRecipe: Recipe? = null, val iCurrentStep: Int = 0, val iServings: Int = 0) {
@@ -61,22 +61,26 @@ fun scaledAmount(sAmount: String, dScale: Double): String {
     val lsParts = cMatch.value.trim().split(' ').filter { it.isNotEmpty() }.map(::quantityOf)
     val lsKnown = lsParts.filterNotNull()
     if (lsKnown.size != lsParts.size) return sAmount
+    val dScaled = lsKnown.sum() * dScale
+    // NaN, infinity or more tenths than a Long holds: leave what the recipe says.
+    if (dScaled !in 0.0..MAX_QUANTITY) return sAmount
     val sSeparator = if (cMatch.value.last().isWhitespace()) " " else ""
-    return formatQuantity(lsKnown.sum() * dScale) + sSeparator + sAmount.substring(cMatch.range.last + 1)
+    return formatQuantity(dScaled) + sSeparator + sAmount.substring(cMatch.range.last + 1)
 }
 
-/** "2", "0,5" or "1/2"; null for a zero denominator. */
+/** "2", "0,5", "1/2" or "1,5/2"; null for a zero denominator. */
 private fun quantityOf(sPart: String): Double? {
     if ('/' !in sPart) return sPart.replace(',', '.').toDoubleOrNull()
-    val (sTop, sBottom) = sPart.split('/')
-    val dBottom = sBottom.toDouble()
-    return if (dBottom == 0.0) null else sTop.toDouble() / dBottom
+    val lsPieces = sPart.split('/').map { it.replace(',', '.').toDoubleOrNull() ?: return null }
+    if (lsPieces.size != 2 || lsPieces[1] == 0.0) return null
+    return lsPieces[0] / lsPieces[1]
 }
 
 /** "1,5", "2", "0,3": one decimal at most, with the Brazilian comma. */
 private fun formatQuantity(dValue: Double): String {
-    val iTenths = (dValue * 10).roundToInt()
-    return if (iTenths % 10 == 0) (iTenths / 10).toString() else String.format(Locale.ROOT, "%.1f", iTenths / 10.0).replace('.', ',')
+    val lTenths = (dValue * 10).roundToLong()
+    return if (lTenths % 10 == 0L) (lTenths / 10).toString() else String.format(Locale.ROOT, "%.1f", lTenths / 10.0).replace('.', ',')
 }
 
+private const val MAX_QUANTITY = Long.MAX_VALUE / 10.0
 private val LEADING_QUANTITY = Regex("""^\s*(\d+(?:[.,]\d+)?(?:/\d+)?)(?:\s+\d+/\d+)?\s?""")
