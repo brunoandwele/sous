@@ -28,6 +28,7 @@ import br.com.andwele.sous.feature.home.KitchenTools
 import br.com.andwele.sous.feature.home.MemoryVoiceTools
 import br.com.andwele.sous.feature.home.RecipeBookVoiceTools
 import br.com.andwele.sous.feature.home.RecipeVoiceTools
+import br.com.andwele.sous.feature.home.ShoppingListVoiceTools
 import br.com.andwele.sous.feature.home.TimersState
 import br.com.andwele.sous.feature.home.VoiceController
 import br.com.andwele.sous.feature.home.VoiceToolGroup
@@ -44,6 +45,7 @@ import br.com.andwele.sous.gateway.search.PhotoLoader
 import br.com.andwele.sous.gateway.search.TavilySearchGateway
 import br.com.andwele.sous.gateway.speaker.AudioTrackSpeakerGateway
 import br.com.andwele.sous.gateway.storage.FileMemoryBook
+import br.com.andwele.sous.gateway.storage.FileShoppingList
 import br.com.andwele.sous.gateway.storage.SqliteRecipeBook
 import br.com.andwele.sous.gateway.weather.OpenMeteoWeatherGateway
 import kotlinx.coroutines.CoroutineScope
@@ -146,6 +148,9 @@ class AppContainer(
                         cMainDispatcher = Dispatchers.Main.immediate,
                     ),
                     MemoryVoiceTools(cMemory = cMemory),
+                    ShoppingListVoiceTools(
+                        cList = FileShoppingList(cFile = File(cAppContext.filesDir, "lists/shopping.txt")),
+                    ),
                 ),
             ),
             fnRemembered = { rememberedContext(cMemory) },
