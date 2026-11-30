@@ -31,12 +31,15 @@ class SqliteRecipeBook(cContext: Context, sFileName: String = DATABASE_FILE) : R
     }
 
     override suspend fun list(): Outcome<List<SavedRecipe>> = io { cDb ->
-        Outcome.Success(query(cDb, sWhere = null, lsArgs = null))
+        Outcome.Success(query(cDb, sWhere = null, saArgs = null))
     }
 
     override suspend fun find(sQuery: String): Outcome<SavedRecipe?> = io { cDb ->
-        val sPattern = "%" + titleKey(sQuery).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        Outcome.Success(query(cDb, sWhere = "$COLUMN_KEY LIKE ? ESCAPE '\\'", lsArgs = arrayOf(sPattern)).firstOrNull())
+        val sKey = titleKey(sQuery)
+        // An empty pattern would match every recipe.
+        if (sKey.isEmpty()) return@io Outcome.Success(null)
+        val sPattern = "%" + sKey.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        Outcome.Success(query(cDb, sWhere = "$COLUMN_KEY LIKE ? ESCAPE '\\'", saArgs = arrayOf(sPattern)).firstOrNull())
     }
 
     override suspend fun delete(lId: Long): Outcome<Unit> = io { cDb ->
@@ -44,8 +47,8 @@ class SqliteRecipeBook(cContext: Context, sFileName: String = DATABASE_FILE) : R
         Outcome.Success(Unit)
     }
 
-    private fun query(cDb: SQLiteDatabase, sWhere: String?, lsArgs: Array<String>?): List<SavedRecipe> =
-        cDb.query(TABLE, arrayOf(COLUMN_ID, COLUMN_BODY), sWhere, lsArgs, null, null, "$COLUMN_SAVED_AT DESC, $COLUMN_ID DESC")
+    private fun query(cDb: SQLiteDatabase, sWhere: String?, saArgs: Array<String>?): List<SavedRecipe> =
+        cDb.query(TABLE, arrayOf(COLUMN_ID, COLUMN_BODY), sWhere, saArgs, null, null, "$COLUMN_SAVED_AT DESC, $COLUMN_ID DESC")
             .use { cCursor ->
                 buildList {
                     while (cCursor.moveToNext()) {

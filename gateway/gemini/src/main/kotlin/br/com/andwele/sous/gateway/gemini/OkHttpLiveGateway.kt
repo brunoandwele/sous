@@ -17,6 +17,7 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** The default Live model on the Gemini API docs, 2026-11-29 ("Default Live API model for most voice agents"). */
 const val GEMINI_LIVE_MODEL = "gemini-3.8-live"
@@ -50,9 +51,12 @@ class OkHttpLiveGateway(
     }
 }
 
-private class OkHttpLiveSession(private val cProtocol: LiveProtocol) : LiveSession {
+internal class OkHttpLiveSession(private val cProtocol: LiveProtocol) : LiveSession {
     // Unlimited: audio arrives faster than real time, and the player drains it at its own pace.
     private val cEvents = Channel<LiveEvent>(Channel.UNLIMITED)
+    // The app closes on its thread while OkHttp reports on its own: without this, both could send an Ended.
+    private val cEnded = AtomicBoolean(false)
+
     // Written on the caller's thread, read from OkHttp's reader thread and the mic's.
     @Volatile
     private var cSocket: WebSocket? = null
@@ -102,7 +106,9 @@ private class OkHttpLiveSession(private val cProtocol: LiveProtocol) : LiveSessi
 
     /** Only the first end counts; the channel then completes the flow. */
     private fun end(enReason: FailureReason?, iCode: Int?) {
-        if (cEvents.trySend(LiveEvent.Ended(enReason = enReason, iCode = iCode)).isSuccess) cEvents.close()
+        if (!cEnded.compareAndSet(false, true)) return
+        cEvents.trySend(LiveEvent.Ended(enReason = enReason, iCode = iCode))
+        cEvents.close()
     }
 }
 
