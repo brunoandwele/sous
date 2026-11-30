@@ -93,6 +93,41 @@ class KitchenToolsTest {
     }
 
     @Test
+    fun aDurationThatIsNotAUsableNumberIsRefused() = runTest {
+        val (cTools, cTimers) = tools()
+
+        // "NaN" and "Infinity" parse as Double; the last two overflow a Long once turned into milliseconds.
+        val lsArgs = listOf(
+            mapOf("minutes" to "NaN"),
+            mapOf("minutes" to Double.NaN),
+            mapOf("hours" to "Infinity", "seconds" to "-Infinity"),
+            mapOf("hours" to "Infinity"),
+            mapOf("seconds" to 1e300),
+            mapOf("seconds" to 18_446_744_073_709_700.0),
+        )
+        lsArgs.forEach { mpArgs ->
+            assertEquals("$mpArgs", "invalid_duration", cTools.call("start_timer", mpArgs)["reason"])
+        }
+        assertTrue(cTimers.list().isEmpty())
+    }
+
+    @Test
+    fun listingTimersSaysItWorked() = runTest {
+        val (cTools, _) = tools()
+
+        assertEquals("ok", cTools.call("list_timers", emptyMap())["status"])
+    }
+
+    @Test
+    fun anIdBeyondIntDoesNotCancelAnotherTimer() = runTest {
+        val (cTools, cTimers) = tools()
+        val iId = cTools.call("start_timer", mapOf("minutes" to 1))["timer_id"] as Int
+
+        assertEquals("not_found", cTools.call("cancel_timer", mapOf("timer_id" to iId + 4_294_967_296L))["reason"])
+        assertEquals(1, cTimers.list().size)
+    }
+
+    @Test
     fun refusesATimerWithoutADuration() = runTest {
         val (cTools, cTimers) = tools()
 
