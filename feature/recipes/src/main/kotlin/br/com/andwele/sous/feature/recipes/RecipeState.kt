@@ -51,10 +51,11 @@ class RecipeState : RecipeDisplay {
         return true
     }
 
-    override fun setServings(iServings: Int) {
+    override fun setServings(iServings: Int): Int {
         flMutable.update { tState ->
             if (tState.tRecipe == null) tState else tState.copy(iServings = iServings.coerceIn(1, MAX_SERVINGS))
         }
+        return flMutable.value.iServings
     }
 
     fun setImage(sUrl: String) {
