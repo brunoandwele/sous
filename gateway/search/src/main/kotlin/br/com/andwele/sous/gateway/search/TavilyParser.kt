@@ -23,7 +23,7 @@ internal object TavilyParser {
 
     /**
      * The first HTTPS photo in `images`, which holds plain URLs, or `{url, description}` objects when descriptions
-     * are asked for. Plain HTTP is skipped: Android blocks cleartext by default.
+     * are asked for. Plain HTTP is skipped by choice: Android 6 would allow it.
      */
     fun firstImage(sJson: String): String? {
         val cImages = JSONObject(sJson).optJSONArray("images") ?: return null
