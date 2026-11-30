@@ -6,7 +6,10 @@ import android.content.pm.ApplicationInfo
 import android.os.SystemClock
 import br.com.andwele.sous.core.domain.Outcome
 import br.com.andwele.sous.core.domain.alarm.AlarmGateway
+import br.com.andwele.sous.core.domain.memory.MemoryBook
 import br.com.andwele.sous.core.domain.music.MusicGateway
+import br.com.andwele.sous.core.domain.recipe.RecipeBook
+import br.com.andwele.sous.core.domain.search.SearchGateway
 import br.com.andwele.sous.core.domain.secret.SecretGateway
 import br.com.andwele.sous.core.domain.telemetry.LogLevel
 import br.com.andwele.sous.core.domain.telemetry.Logger
@@ -15,8 +18,6 @@ import br.com.andwele.sous.core.domain.telemetry.info
 import br.com.andwele.sous.core.domain.telemetry.warn
 import br.com.andwele.sous.core.domain.voice.LiveGateway
 import br.com.andwele.sous.core.domain.voice.MicGateway
-import br.com.andwele.sous.core.domain.recipe.RecipeBook
-import br.com.andwele.sous.core.domain.search.SearchGateway
 import br.com.andwele.sous.core.domain.voice.SpeakerGateway
 import br.com.andwele.sous.core.telemetry.AndroidxTracer
 import br.com.andwele.sous.core.telemetry.CrashJournal
@@ -24,11 +25,13 @@ import br.com.andwele.sous.core.telemetry.LogcatLogger
 import br.com.andwele.sous.core.ui.VoiceState
 import br.com.andwele.sous.feature.home.HomeState
 import br.com.andwele.sous.feature.home.KitchenTools
+import br.com.andwele.sous.feature.home.MemoryVoiceTools
 import br.com.andwele.sous.feature.home.RecipeBookVoiceTools
 import br.com.andwele.sous.feature.home.RecipeVoiceTools
 import br.com.andwele.sous.feature.home.TimersState
 import br.com.andwele.sous.feature.home.VoiceController
 import br.com.andwele.sous.feature.home.VoiceToolGroup
+import br.com.andwele.sous.feature.home.rememberedContext
 import br.com.andwele.sous.feature.recipes.RecipeBookState
 import br.com.andwele.sous.feature.recipes.RecipeState
 import br.com.andwele.sous.feature.settings.SettingsState
@@ -38,9 +41,10 @@ import br.com.andwele.sous.gateway.keystore.KeystoreSecretGateway
 import br.com.andwele.sous.gateway.mic.AudioRecordMicGateway
 import br.com.andwele.sous.gateway.radio.RadioMusicGateway
 import br.com.andwele.sous.gateway.search.PhotoLoader
-import br.com.andwele.sous.gateway.speaker.AudioTrackSpeakerGateway
-import br.com.andwele.sous.gateway.storage.SqliteRecipeBook
 import br.com.andwele.sous.gateway.search.TavilySearchGateway
+import br.com.andwele.sous.gateway.speaker.AudioTrackSpeakerGateway
+import br.com.andwele.sous.gateway.storage.FileMemoryBook
+import br.com.andwele.sous.gateway.storage.SqliteRecipeBook
 import br.com.andwele.sous.gateway.weather.OpenMeteoWeatherGateway
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,6 +114,9 @@ class AppContainer(
     /** Recipes are not secrets: they live in the regular database directory and may go to a backup. */
     val cRecipeBook: RecipeBook by lazy { SqliteRecipeBook(cContext = cAppContext) }
 
+    // Household facts the cook asked Sous to keep; personal, so never logged, but not secrets like the keys.
+    val cMemory: MemoryBook by lazy { FileMemoryBook(cFile = File(cAppContext.filesDir, "memory/facts.txt")) }
+
     val cRecipeBookState by lazy { RecipeBookState(cScope = cAppScope, cBook = cRecipeBook) }
 
     // One coroutine at a time: VoiceController keeps its state unsynchronized. Off the main thread, because each
@@ -138,8 +145,10 @@ class AppContainer(
                         cDisplay = cRecipeState,
                         cMainDispatcher = Dispatchers.Main.immediate,
                     ),
+                    MemoryVoiceTools(cMemory = cMemory),
                 ),
             ),
+            fnRemembered = { rememberedContext(cMemory) },
         ).also(::holdMusicWhileBusy)
     }
 
