@@ -1,6 +1,5 @@
 package br.com.andwele.sous.feature.home
 
-import br.com.andwele.sous.core.ui.VoiceState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -37,7 +36,6 @@ class HomeStateTest {
         assertEquals("14:32", tUiState.sTime)
         assertEquals("domingo, 29 de novembro", tUiState.sDate)
         assertEquals(Greeting.AFTERNOON, tUiState.enGreeting)
-        assertEquals(VoiceState.IDLE, tUiState.enVoice)
     }
 
     @Test

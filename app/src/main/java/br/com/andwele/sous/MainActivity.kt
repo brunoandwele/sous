@@ -1,13 +1,19 @@
 package br.com.andwele.sous
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -57,6 +63,19 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SousNavDisplay(cContainer: AppContainer) {
     val lsBackStack = remember { mutableStateListOf<Any>(HomeKey) }
+    val cContext = LocalContext.current
+    // Android 6 asks for the microphone at the first tap on the orb, not at launch.
+    val cMicPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { blGranted ->
+        if (blGranted) cContainer.cVoice.onTalk() else cContainer.cVoice.onMicDenied()
+    }
+    val fnOnTalk = {
+        val iGranted = ContextCompat.checkSelfPermission(cContext, Manifest.permission.RECORD_AUDIO)
+        if (iGranted == PackageManager.PERMISSION_GRANTED) {
+            cContainer.cVoice.onTalk()
+        } else {
+            cMicPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
     NavDisplay(
         backStack = lsBackStack,
         onBack = { lsBackStack.removeLastOrNull() },
@@ -65,6 +84,8 @@ private fun SousNavDisplay(cContainer: AppContainer) {
                 HomeScreen(
                     cState = cContainer.cHomeState,
                     cTimers = cContainer.cTimersState,
+                    cVoice = cContainer.cVoice,
+                    fnOnTalk = fnOnTalk,
                     fnOnOpenSettings = { lsBackStack.add(SettingsKey) },
                 )
             }
